@@ -31,6 +31,12 @@
   #detail { flex:1; overflow-y:auto; padding:28px 36px; min-width:0; }
   #detail h2 { margin:0 0 6px; font-size:22px; }
   .tag { display:inline-block; background:var(--accent-bg); color:var(--accent); font-size:12px; padding:2px 10px; border-radius:10px; margin-bottom:14px; }
+  .idx { padding:12px 16px; }
+  .idx .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+  .idx .lbl { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin-right:4px; }
+  .idx button { background:var(--accent-bg); color:var(--accent); border:1px solid var(--line); border-radius:14px; padding:4px 12px; font-size:12.5px; cursor:pointer; }
+  .idx button:hover { border-color:var(--accent); }
+  .jump-flash { outline:2px solid var(--accent); outline-offset:3px; transition:outline-color .6s; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
   .card h3 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
   .card p { margin:0; line-height:1.5; }
@@ -133,6 +139,7 @@
   .jp-act { white-space:nowrap; }
   .jp-act .pf-btn { margin:2px; padding:3px 9px; }
   @media (max-width:760px) { .jp-big { font-size:26px; } .jp-act { white-space:normal; } }
+  .hl { color:#ff5a5a; font-weight:600; }
   #qrBtn { position:fixed; right:18px; bottom:18px; z-index:50; background:var(--accent); color:#0f1720; border:0; border-radius:24px; padding:10px 18px; font-size:14px; font-weight:600; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.4); }
   #qrBox { position:fixed; right:18px; bottom:68px; z-index:50; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; width:230px; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.5); display:none; }
   #qrBox.open { display:block; }
@@ -347,6 +354,28 @@ const DATA = {
   MM: {
     name: "MM", sub: "Materials Management",
     scenarios: [
+      { title: "MM Organizational Structure (Top-Down)", desc: "The organizational units used in Materials Management, read from the top down: from the client to the storage location, and where purchasing sits next to them.",
+        steps: ["Client: the highest level; all data is held per client", "Company code: the legal entity with its own balance sheet (OX02)", "Plant: the place where materials are procured and stocked (OX10)", "Storage location: the place in the plant where stock is kept (OX09)", "Purchasing organization: negotiates the conditions with vendors (OX08)", "Purchasing group: the buyer or group of buyers (OME4)", "Valuation area: plant (or company code) where the material is valued, and the link to FI"],
+        tcodes: [["OX02","Define company code"],["OX10","Define plant"],["OX09","Define storage location"],["OX08","Define purchasing organization"],["OME4","Define purchasing group"],["OX18","Assign plant to company code"],["OX01","Assign purchasing organization to company code"],["OX17","Assign purchasing organization to plant"]],
+        config: ["Top-down view of the MM organizational structure:",
+          "Level 1 - Client",
+          "Level 2 - Company code (legal entity, FI)",
+          "Level 3 - Plant (assigned to one company code)",
+          "Level 4 - Storage location (belongs to one plant; the stock is kept here)",
+          "Purchasing side (separate from the stock side):",
+          "Purchasing organization: assigned to the company code (and plant); it can be centralized or per plant",
+          "Purchasing group: not assigned to the purchasing organization; the buyer group is free",
+          "Types of purchasing organization assignment:",
+          "1. Plant-specific: assigned to a company code and to a plant; it buys for that plant only",
+          "2. Company-code level (cross-plant): assigned to a company code only; it buys for all plants of the company code",
+          "3. Cross-company-code: not assigned to a company code, but to plants of several company codes; the plant decides the company code of the PO",
+          "4. Reference purchasing org: other purchasing orgs are linked to it and use its conditions and contracts",
+          "Assignments to remember:",
+          "Plant is assigned to one company code (OX18)",
+          "Purchasing organization is assigned to a company code, and to plants (OX01 / OX17)",
+          "Storage location exists only inside a plant; a warehouse number (WM) is assigned to the plant and storage location",
+          "Valuation level is normally the plant, so the stock value is per plant.",
+          "Related: the material master is kept per level: client (basic data), plant (MRP, purchasing), storage location (storage) and valuation area (accounting)."] },
       { title: "1. Procure-to-Pay (P2P)", desc: "End-to-end purchasing of stock material from an external vendor.",
         steps: ["Purchase Requisition: create a request for goods/services (ME51N)", "Purchase Requisition: release (approve) the requisition (ME54N)", "Sourcing (RFQ): create Request for Quotation to vendors (ME41)", "Sourcing (RFQ): maintain the quotes received from vendors (ME47)", "Sourcing (RFQ): compare prices to pick the best vendor (ME49)", "Purchase Order: create the official PO, converting the PR to a PO (ME21N)", "Purchase Order: release (approve) the PO (ME28)", "Goods Receipt: post the receipt when items arrive (MIGO)", "Invoice Receipt: verify and enter the vendor's invoice (MIRO)", "Payment: pay the vendor (F110)"],
         tcodes: [["ME51N","Create purchase requisition"],["ME54N","Release requisition"],["ME41","Create RFQ"],["ME47","Maintain quotation"],["ME49","Price comparison"],["ME21N","Create PO"],["ME28","Release PO"],["MIGO","Goods receipt"],["MIRO","Invoice receipt"],["F110","Automatic payment run"]],
@@ -390,11 +419,82 @@ const DATA = {
       { title: "8. Pricing Procedure", desc: "Calculation schema that determines PO price, discounts, surcharges, freight and taxes.",
         steps: ["Create condition types (M/06 - OBQ1)", "Define access sequences (OBQ2)", "Build calculation schema (OBQ3)", "Assign schema to schema group of vendor and purchasing org", "Maintain condition records (MEK1)", "Verify price in PO (ME21N)"],
         tcodes: [["MEK1","Create condition record"],["M/06","Pricing schema (RM1000)"],["ME23N","PO conditions"]],
-        config: ["Condition types (PB00, PBXX, RA01, FRB1...)", "Access sequences and condition tables", "Calculation schema (e.g. RM0000 / RM1000: gross, discounts, net, tax)", "Schema determination: purchasing org, vendor schema group"] },
+        config: ["Condition types (PB00, PBXX, RA01, FRB1...)", "Access sequences and condition tables", "Calculation schema (e.g. RM0000 / RM1000: gross, discounts, net, tax)", "Schema determination: purchasing org, vendor schema group",
+          "How the price is determined in a PO:",
+          "The system determines the calculation schema from the vendor schema group + purchasing org schema group.",
+          "For each condition type in the schema, it uses the access sequence to find a valid condition record (info record, vendor condition, contract, etc.).",
+          "Net price = result of the subtotal flagged for net value, plus delivery costs and taxes as defined.",
+          "Typical flow of a schema (RM0000): Step | Cond. Type | Description | From | To | Subtotal",
+          "10 | PBXX | Gross price",
+          "20 | PB00 | Gross price",
+          "30 | RA01 | Discount % | From 20",
+          "40 | RB00 | Discount (absolute)",
+          "100 | (no cond. type) | Net value | Subtotal 1",
+          "200 | FRB1 | Freight",
+          "300 | (no cond. type) | Effective price",
+          "Condition types:",
+          "PB00 – Gross price (absolute)",
+          "PBXX – Gross price (no master data)",
+          "RA01 – Discount % on net value",
+          "RB00 – Absolute discount",
+          "ZB00 – Surcharge (absolute)",
+          "FRB1 – Freight (absolute)",
+          "NAVS / NAVM – Non-deductible input tax",
+          "MWVS / NAVS – Input tax (jurisdiction code or tax-code based)",
+          "Use case: importing steel sheets from a vendor. ABC Manufacturing buys 1,000 KG of steel sheets from vendor Steel Corp (purchasing org 1000, plant 1000).",
+          "Price components agreed with the vendor:",
+          "Base price | PB00 | 100 INR / KG",
+          "Volume discount | RA01 | 5 %",
+          "Early payment cash discount | SKTO | 2 %",
+          "Freight | FRB1 | 2,000 INR (absolute)",
+          "Input tax (GST) | JIIG / JICG + JISG | 18 %",
+          "Use case step 1, setup (one time): vendor master has schema group 01; purchasing org has schema group 01; OBQ1 maps them to schema ZM0000, copied from RM0000; the schema contains PB00 → RA01 → FRB1 → taxes.",
+          "Use case step 2, maintain condition records: ME11 (info record) PB00 = 100 INR/KG, valid 01.01–31.12; MK01 (vendor condition) RA01 = 5 % for the volume group; MEK1 FRB1 = 2,000 per PO.",
+          "Use case step 3, the PO (ME21N) calculates the price: Step | Condition | Calculation | Amount (INR)",
+          "10 | PB00 Gross price | 1,000 × 100 | 1,00,000",
+          "20 | RA01 Discount 5 % | 5 % of 1,00,000 | – 5,000",
+          "30 | Net value (subtotal) | | 95,000",
+          "40 | FRB1 Freight | absolute | + 2,000",
+          "50 | Effective price | | 97,000",
+          "60 | GST 18 % | on 97,000 | 17,460 (input tax)",
+          "Use case step 4, downstream impact:",
+          "Goods receipt (MIGO): the material is valued at 95,000, plus freight if it is a delivery cost, via account keys such as FR1.",
+          "Invoice (MIRO): the system proposes the same conditions. Price differences are posted to a price difference account.",
+          "Accounting: GST goes to an input tax account (VST). The cash discount is posted at payment (SKTO).",
+          "Why it matters:",
+          "Different vendors can use different pricing logic, for example import vendors with customs duty, via separate schema groups.",
+          "Prices are automatic. Buyers don't type prices, so there are fewer errors.",
+          "Price changes need no code. You add a new condition record instead.",
+          "The accounting is automatic. Account keys drive the G/L postings.",
+          "Another common use case: scheduled import. For imported goods you would add condition types such as customs duty (JCDB) and insurance/freight (FRC1). They are flagged as delivery costs, so they add to the material's landed cost.",
+          "Important schema columns:",
+          "Step / Counter: order of execution",
+          "Condition type",
+          "From / To: base range for % calculation",
+          "Manual: condition can be entered manually only",
+          "Mandatory: must exist in the document",
+          "Statistical: shown but doesn't change the net price",
+          "Print: relevant for printing",
+          "Subtotal: stored in a field (e.g., 1 = net value)",
+          "Requirement / Alt. calc type / Alt. base value: custom logic via routines",
+          "Account key / Accruals: G/L account determination (e.g., FR1 for freight, VS1 for taxes)"] },
       { title: "9. Account Determination Procedure", desc: "Automatic FI posting derived from MM movements through OBYC.",
         steps: ["Define valuation control (valuation class, grouping)", "Assign valuation class in material master", "Configure transactions in OBYC (BSX, WRX, GBB, PRD, KDM)", "Post goods movement or invoice", "FI document auto-generated with accounts"],
         tcodes: [["OBYC","Automatic posting"],["OMWB","Account determination simulation"],["MR21","Price change"],["FBL3N","G/L line items"]],
-        config: ["Valuation grouping code (OMWM)", "Valuation class (OMSK)", "Account category reference (OMWN)", "Assign GL accounts per chart/valuation class in OBYC"] },
+        config: ["Valuation grouping code (OMWM)", "Valuation class (OMSK)", "Account category reference (OMWN)", "Assign GL accounts per chart/valuation class in OBYC",
+          "Summary:",
+          "Account determination lets the system post the FI document automatically when an MM movement or invoice is posted. Nobody enters the G/L account by hand.",
+          "The system finds the G/L account from: chart of accounts, valuation grouping code (OMWM), transaction key (e.g. BSX), account modifier (e.g. movement type group or VBR / VAX), and valuation class from the material master.",
+          "Flow: the material master has a valuation class (OMSK) → the movement type is linked to an account modifier (OMWN) → the plant's valuation area is linked to a valuation grouping code (OMWM) → OBYC gives the G/L account for the transaction key.",
+          "Common transaction keys:",
+          "BSX – Inventory posting (stock account)",
+          "WRX – GR/IR clearing (goods receipt / invoice receipt)",
+          "GBB – Offsetting entry for inventory posting (consumption, scrap, issue to cost center / order; modifiers such as VBR, VAX, VNG)",
+          "PRD – Price differences (standard price materials)",
+          "KDM – Exchange rate differences",
+          "UMB – Gain / loss from revaluation",
+          "Example: goods receipt against a PO (mvt 101): Dr Stock (BSX), Cr GR/IR (WRX). Invoice receipt (MIRO): Dr GR/IR (WRX), Cr Vendor; price differences go to PRD (standard price) or the stock account (MAP).",
+          "Check it with the simulation (OMWB), and see the posted result in MR51 / FBL3N. If a posting stops with an account error, check the valuation class, the modifier and the OBYC entry for that transaction key."] },
       { title: "10. Physical Inventory", desc: "Count actual stock and reconcile it against book stock in the system.",
         steps: ["Create physical inventory document (MI01)", "Block posting of goods movements for the material (set at creation)", "Print count list (MI21)", "Enter count results (MI04)", "Review differences (MI20)", "Recount if needed (MI11)", "Post differences (MI07)"],
         tcodes: [["MI01","Create PI document"],["MI21","Print count document"],["MI04","Enter count"],["MI20","Difference list"],["MI11","Recount"],["MI07","Post differences"],["MICN","Cycle counting"]],
@@ -445,12 +545,109 @@ const DATA = {
         config: ["Material types and their views (OMS2)", "Number ranges for material and vendor (MMNR / XKN1)", "Vendor account groups and field selection (OBD3)", "Info record categories and source list settings", "Document types for contracts (MK / WK) and scheduling agreements", "Batch management activation and classes"] },
       { title: "22. Interview Q&A (MM)", desc: "Common SAP MM interview questions with answers: basic, intermediate, advanced and scenario-based. Tap a question to see the answer.", qa: QA_MM, tcodes: [], config: [] },
       { title: "23. Interview Scenarios (MM)", desc: "Scenario-based SAP MM interview questions (1-15) with answers. Answer tip: follow a structure (symptom, documents, root cause, fix and prevention), name T-codes and movement types, mention the FI impact, and say how you would prevent it.", qa: QA_MMS, qstart: 1, tcodes: [], config: [] },
-      { title: "24. Interview Quick Facts (MM)", desc: "Short factual MM questions: PR to PO item categories, purchasing tables and transactions, movement types, transaction keys and invoice verification. Some answers vary by SAP release and project configuration, so verify anything you plan to cite in a live system using the tables and T-codes given.", qa: QA_MMF, tcodes: [], config: [] }
+      { title: "24. Interview Quick Facts (MM)", desc: "Short factual MM questions: PR to PO item categories, purchasing tables and transactions, movement types, transaction keys and invoice verification. Some answers vary by SAP release and project configuration, so verify anything you plan to cite in a live system using the tables and T-codes given.", qa: QA_MMF, tcodes: [], config: [] },
+      { title: "25. Split Valuation", desc: "Value one material at different prices by keeping its stock in separate valuation types under a single material number. Each valuation type has its own quantity, value and price (MAP / standard) in its own accounting data segment (table MBEW, key: material + valuation area + valuation type).",
+        steps: ["Activate split valuation and define the global valuation types (SPRO > MM > Valuation and Account Assignment > Split Valuation)", "Define the valuation category (the split rule) and assign the valuation types to it (OMWC)", "Check account determination: valuation class to G/L account mapping for each valuation type (OBYC)", "Material master: enter the valuation category and maintain price control, price and valuation class for the first valuation type (MM01 / MM02)", "Create the remaining valuation types, each with its own MAP / standard price and class (MM01 / MM02)", "Create the PO and enter the valuation type in the item (ME21N)", "Post the goods receipt; stock posts to the matching valuation type (MIGO)", "Post goods issue / transfer and specify the valuation type (MIGO)", "Check stock per valuation type (MMBE / MB52)"],
+        tcodes: [["OMWC","Configure split valuation"],["MM01","Create material (valuation category and types)"],["MM02","Change material"],["ME21N","Create PO (Valuation Type field)"],["MIGO","GR / GI with valuation type"],["MMBE","Stock overview"],["MB52","Stock per valuation type"],["OBYC","Automatic postings"]],
+        config: ["Split Valuation: what it is: value one material at different prices by keeping its stock in separate valuation types under one material number (table MBEW).",
+          "Typical use cases:",
+          "Origin of material: IMPORT / DOMESTIC",
+          "Quality or grade: GRADE_A / GRADE_B",
+          "Procurement type: PURCHASED / IN-HOUSE",
+          "Ownership or batch: batch-wise valuation",
+          "Product status: NEW / REFURBISHED",
+          "Key terms:",
+          "Valuation category: the 'header' that defines the split rule (e.g. X = by origin). It is assigned in the material master.",
+          "Valuation type: a specific split (e.g. IMPORT, DOMESTIC) under a category.",
+          "Valuation class: each valuation type can have its own class, so it can post to different G/L accounts.",
+          "Global valuation type: a type defined once and valid for all plants.",
+          "Valuation area: plant level, or company code level.",
+          "Configuration steps (SPRO > Materials Management > Valuation and Account Assignment > Split Valuation):",
+          "Step 1, activate split valuation (Configure Split Valuation > Activate Split Valuation, Check Global Types): tick Active (a global switch, so check with the business before you set it); define global valuation types (e.g. IMPORT, DOMESTIC) and set the attributes (internal/external procurement, etc.).",
+          "Step 2, define valuation categories (Configure Split Valuation > Global Types / Categories): create a category, e.g. X (or a Z category) with the description Origin-based; assign the valuation types to it, i.e. IMPORT, DOMESTIC; set the category's attributes (e.g. if a type is manually or automatically determined).",
+          "Step 3, assign valuation types to the category: create the assignment (OMWC / the config path above); optionally set the default valuation type for the category.",
+          "Step 4, account determination (OBYC): make sure the valuation class to G/L account mapping exists for each valuation type; maintain the valuation class for each type (BSX, GBB, PRD, etc.), if the types use different classes.",
+          "Step 5, material master: MM01 / MM02, Accounting 1 view; enter the Valuation Category (e.g. X); maintain the price control, price and valuation class for the first valuation type; create the remaining types (MM01 / MM02 with the other valuation types), each with its own MAP / standard price and class.",
+          "Note: once stock exists, you can't change the valuation category without migration steps.",
+          "Using it in transactions:",
+          "PO (ME21N): enter the valuation type in the item (Valuation Type field). Without it, the system can't determine the segment.",
+          "Goods receipt (MIGO): stock posts to the matching valuation type.",
+          "Goods issue / transfer: you must specify the valuation type (batch input or manual).",
+          "Stock overview (MMBE, MB52): shows stock per valuation type.",
+          "Reporting: MBEW has one row per type.",
+          "Example: material STEEL-01, category X:",
+          "DOMESTIC | Domestic vendor | V (MAP) | Price 100 | Qty 500 | Value 50,000",
+          "IMPORT | Import vendor | V (MAP) | Price 120 | Qty 300 | Value 36,000",
+          "A GI of 100 from IMPORT is valued at 120. One from DOMESTIC is valued at 100.",
+          "Important points and cautions:",
+          "Activate with care. The global switch affects all materials, so plan it first.",
+          "Don't switch it on in production without a data-migration plan.",
+          "You can't easily remove a split while stock exists. You need to zero out the stock first.",
+          "Unique accounting: each type holds its own price history and period-end values.",
+          "MRP: MRP does not plan by valuation type. It plans at material level (the stock is totalled), unless you use batches as well.",
+          "Linked to batches: you can combine it with batch management, with the valuation type tied to a batch. This is a common pattern."] }
     ]
   },
   WM: {
     name: "WM", sub: "Warehouse Management (classic)",
     scenarios: [
+      { title: "WM Organizational Structure", desc: "The levels of a classic WM warehouse, from the company down to the quant, and how they link to the IM organizational units (plant and storage location).",
+        steps: ["Plant: the IM organizational unit where the materials are managed", "Storage location: the IM unit for stock quantity; it is assigned to a warehouse number", "Warehouse number: the top WM level; it is assigned to a plant and storage location (OX09)", "Storage type: a physical or logical area of the warehouse (for example high rack, bulk, picking)", "Storage section: a group of bins inside a storage type (for example fast movers)", "Storage bin: the smallest address for stock (for example 01-02-03)", "Quant: the stock of one material, batch and stock type in one bin"],
+        tcodes: [["OX09","Assign warehouse number to plant / storage location"],["LS01N","Create storage bin"],["LS03N","Display storage bin"],["LX02","Bin stock"],["LS24","Stock per bin"],["LX03","Bin status report"]],
+        config: ["Hierarchy: Client > Company code > Plant > Storage location > Warehouse number > Storage type > Storage section > Storage bin > Quant",
+          "Plant and storage location: IM units. They hold quantity and value, and exist before WM is set up.",
+          "Warehouse number: the WM unit. One warehouse number can cover several plants and storage locations; one storage location belongs to one warehouse number only.",
+          "Storage type: the area of the warehouse. It holds the strategies for putaway and removal.",
+          "Storage section: optional grouping of bins by speed, size or weight.",
+          "Storage bin: the address of the stock. It has a bin type, a section and a maximum weight.",
+          "Quant: not a master data object. It is created by a TO confirmation and holds material, batch, stock type and quantity.",
+          "Link with IM: the storage location is assigned to the warehouse number in OX09, so it becomes WM-managed.",
+          "Related objects: the plant / storage location assignment, the interim storage types (902, 916), the staging areas, and the door and shipping point links."] },
+      { title: "WM Configuration", desc: "One-time set-up of classic Warehouse Management: the warehouse structure and the settings that drive putaway, picking and the link to Inventory Management (IM).",
+        steps: ["Define the warehouse number (OX09)", "Assign the warehouse number to the plant and storage location (OX09)", "Define storage types (for example 001 high rack, 002 bulk, 003 fixed bin, 004 picking) and the interim types 902 GR area / 916 GI area", "Define storage sections and storage bin structure; create the bins (LS01N)", "Set the storage type indicators: putaway strategy, removal strategy, stock placement and removal", "Define the movement type references: IM movement type to WM movement type (OMLY)", "Activate the material master WM view: storage type indicators, storage section indicator, fixed bin", "Run a test: GR, putaway, and picking with a transfer order"],
+        tcodes: [["OX09","Define / assign warehouse number"],["OMLY","Storage types, movement type references"],["LS01N","Create storage bin"],["LS03N","Display storage bin"],["LT04","TO from TR"],["LS24","Stock per bin"]],
+        config: ["Where to start: SPRO > Logistics Execution > Warehouse Management",
+          "Warehouse number: the top level of the structure. It is assigned to a plant / storage location, and one warehouse number can cover several storage locations.",
+          "Storage types: the areas of the warehouse (for example 001 high rack, 002 bulk, 003 fixed bin, 004 picking, 902 GR area, 916 GI area).",
+          "Storage sections: group the bins inside a storage type (for example fast movers and slow movers).",
+          "Storage bins: the smallest address for stock. Each bin has a bin type, section and maximum weight.",
+          "Strategies: putaway (for example fixed bin, next empty bin, open storage) and removal (for example FIFO, LIFO).",
+          "Movement type references: connect the IM movement type to the WM movement type (OMLY).",
+          "Interim storage types (902, 916 and others) hold stock between IM and WM.",
+          "Material master WM views: storage type indicators and storage section indicator drive the putaway search.",
+          "Typical order of work: warehouse number, storage types, sections, bins, strategies, movement type references, material master, test."] },
+      { title: "Types of Inbound Processes in WM", desc: "The ways stock comes into a WM-managed warehouse. All of them end the same way: the stock is in the GR interim area, a TR / TO moves it, and the confirmed TO creates the quant in the bin.",
+        steps: ["Goods receipt for a purchase order (MIGO, mvt 101)", "Goods receipt for an inbound delivery (VL31N, then GR in VL32N / MIGO)", "Goods receipt from production (MIGO, mvt 101 for the order)", "Goods receipt without a PO (MIGO, mvt 501)", "Customer return (returns delivery, mvt 651)", "Stock transfer receipt: STO or plant-to-plant transfer (mvt 101 / 641 flow)", "Posting to quality inspection stock (mvt 101 with an inspection lot)", "In all cases: TR is created, the TO puts the stock away (LT04 / LT0F), the TO is confirmed (LT12)"],
+        tcodes: [["MIGO","Goods receipt"],["VL31N","Create inbound delivery"],["VL32N","Change inbound delivery"],["LT0F","TO for inbound delivery"],["LT04","TO from TR"],["LT12","Confirm TO"],["LS24","Stock per bin"]],
+        config: ["Types of inbound process:",
+          "1. GR for a PO: the simplest; the GR in IM creates the TR to the GR area 902",
+          "2. GR with an inbound delivery: the delivery carries the data (HU, batch, ASN); the TO is created from the delivery (LT0F)",
+          "3. GR from production: stock comes from the production order into the production GR area",
+          "4. GR without a PO (501): other receipt, for example free-of-charge stock",
+          "5. Customer return (651): the stock comes back through the returns delivery",
+          "6. Stock transfer receipt: stock arrives from another plant or storage location",
+          "7. GR into quality inspection: the stock is first in the QM stock type, then released by the usage decision",
+          "Putaway variants:",
+          "Direct putaway: the TO is created in the same step as the GR (background or immediate)",
+          "Two-step putaway: GR area first, then the TO to the bin (manual or by RF)",
+          "Putaway of HUs (pallets): the HU number travels with the quant",
+          "Control: movement type references (OMLY), putaway strategy, interim storage type 902, TO creation indicator"] },
+      { title: "Types of Outbound Processes in WM", desc: "The ways stock leaves a WM-managed warehouse. The TO removes the stock from the bin to the GI area, and the goods issue in IM clears it.",
+        steps: ["Sales delivery: delivery (VL01N), TO (LT03), confirm (LT12), post goods issue (VL02N, mvt 601)", "Goods issue to a production order: staging of the components and GI (mvt 261)", "Goods issue to a cost center or other account (mvt 201)", "Stock transfer order: delivery to another plant (STO, mvt 641 / 351)", "Return to the vendor (mvt 122 / 161)", "Scrapping (mvt 551)", "Stock transfer or posting change inside the warehouse (LT01, LU04)", "Picking variants: single-step, two-step, group picking / wave picking"],
+        tcodes: [["VL01N","Create outbound delivery"],["LT03","TO from delivery"],["LT04","TO from TR"],["LT12","Confirm TO"],["VL02N","Post goods issue"],["LT42","Group picking (TO for a group)"],["LB10","TR list"]],
+        config: ["Types of outbound process:",
+          "1. Sales delivery (601): the delivery creates the TR, the TO picks the stock to the GI area 916, the PGI clears it",
+          "2. Production supply (261): components go to the production supply area",
+          "3. Cost center issue (201): GI to an account, with a TR and TO for the removal",
+          "4. STO outbound (641): the delivery to the receiving plant",
+          "5. Return to vendor (122): the stock is removed from the bin and returned",
+          "6. Scrap (551): the stock is removed and written off",
+          "Picking variants:",
+          "Single-step picking: the TO takes the stock directly from the bin to the GI area",
+          "Two-step picking: first the bulk pick to a picking area, then a second pick for the delivery",
+          "Group picking and wave picking: several deliveries are picked together and split at packing",
+          "Pick and pack: the HU is created during the pick",
+          "Control: the removal strategy (FIFO, LIFO, FEFO), the storage type search, the picking relevance in the item category, the GI area 916"] },
       { title: "Inbound: GR to Putaway", desc: "Receive goods, create transfer order and store in bin.",
         steps: ["Post goods receipt in IM (MIGO) to interim storage type 902", "Create transfer requirement automatically", "Create transfer order (LT04 / LT0A)", "Putaway strategy determines storage bin", "Confirm transfer order (LT12)"],
         tcodes: [["LT04","TO from TR"],["LT12","Confirm TO"],["LS24","Stock per bin"],["LX02","Bin stock"]],
@@ -463,23 +660,169 @@ const DATA = {
         steps: ["Create posting change notice (LU04)", "Create TO (LT01 for manual transfer)", "Confirm TO", "IM and WM stock reconciled"],
         tcodes: [["LT01","Manual TO"],["LU04","Posting change"],["LI80","WM-IM difference"]],
         config: ["Storage type and bin types", "Movement types for WM (OMLY)", "Confirmation control per storage type"] },
-      { title: "Physical Inventory in WM", desc: "Bin-level counting and difference posting.",
-        steps: ["Create PI document (LI01N)", "Print count document (LI11N)", "Enter count (LI11N)", "Recount if needed (LI14)", "Clear differences (LI20)"],
-        tcodes: [["LI01N","Create PI doc"],["LI11N","Count entry"],["LI20","Clear differences"],["LICC","Cycle counting"]],
-        config: ["PI procedure per storage type (periodic, continuous, cycle)", "Difference tolerance configuration", "PI indicators on storage type"] },
+      { title: "Physical Inventory in WM", desc: "Bin-level counting and difference posting in WM. Three procedures: periodic (whole warehouse at a key date), continuous (any bin, any time, for example on empty bins) and cycle counting (by ABC indicator). WM differences are cleared in WM first, then posted to IM.",
+        steps: ["TYPE 1 - Periodic inventory: the whole storage type is counted at one key date, usually the year end. Create the PI document for the storage type (LI01N), set the inventory-active indicator so the bins are blocked, print the count documents, count, enter, recount, post.", "TYPE 2 - Continuous inventory: bins are counted at any time during the year, for example when a bin is empty (zero-stock check) or when stock is moved. Create the PI document for the selected bins (LI01N), count, enter, post. No full warehouse shutdown is needed.", "TYPE 3 - Cycle counting: materials are counted at fixed intervals by their ABC indicator (A counted most often, C least). Run the cycle counting program (LICC); it selects the materials due and creates the PI documents.", "Steps for all types:", "1. Choose the procedure per storage type and set up the PI indicators", "2. Create the PI document: LI01N (periodic / continuous) or LICC (cycle counting)", "3. Block the bins for putaway / removal during the count (inventory-active indicator)", "4. Print the count document (LI05) and count the bins in the warehouse", "5. Enter the count (LI11N)", "6. Recount where the difference is above the tolerance (LI14)", "7. Post the differences to the WM quants (LI20); the stock is written off to the differences interim storage type (999)", "8. Clear the difference in IM (LI21) so IM and WM agree", "9. Check with LX23 and display the PI document (LI03N)"],
+        tcodes: [["LI01N","Create PI document"],["LICC","Cycle counting"],["LI05","Print count document"],["LI11N","Enter count"],["LI14","Recount"],["LI20","Post differences in WM"],["LI21","Clear differences in IM"],["LI03N","Display PI document"],["LX23","Stock comparison IM-WM"]],
+        config: ["Where to start: SPRO > Logistics Execution > Warehouse Management > Physical Inventory",
+          "Types of physical count: periodic (key date, whole storage type), continuous (any time, by bin), cycle counting (by ABC indicator and interval).",
+          "Periodic inventory (annual, at the key date):",
+          "When: year-end or a planned stock-take of a whole storage type. The bins are blocked during the count.",
+          "Example: count storage type 001 (high rack) on 31 December. LI01N creates the documents, LI11N enters the counts, LI20 posts the differences.",
+          "Continuous inventory (during the year, by bin):",
+          "When: bins are counted at any time with no shutdown. Choose the bins by a selection, or let the system trigger it.",
+          "Triggers: inventory at stock removal (the bin is counted when stock is taken out) and the zero-stock check (the bin is counted when it becomes empty).",
+          "Example: a pick TO empties bin 02-04-05; the system creates a PI document for the zero-stock check, and the picker confirms the bin is empty (LI11N).",
+          "Cycle counting (by ABC indicator):",
+          "When: the material is counted at fixed intervals by its ABC indicator, for example A every 30 days, B every 90 days, C once a year.",
+          "Example: material 1000 has ABC indicator A. LICC selects it each month, creates the PI document, and the count is entered in LI11N.",
+          "Zero-stock check (a type of continuous inventory):",
+          "When: a quick check of an empty bin, to confirm that nothing is left. It finds bins that are wrong in the system.",
+          "How to choose the type:",
+          "Periodic: simple and complete, but the warehouse is blocked. Continuous: no shutdown, but needs planning. Cycle counting: the best control for high-value or fast movers.",
+          "PI procedure and the PI indicators per storage type (periodic, continuous, cycle counting)",
+          "Difference tolerance and the recount trigger",
+          "Interim storage type 999 (PI differences) and the movement types 7xx for the difference posting",
+          "Cycle counting: ABC indicator in the material master and the cycle counting intervals (LICC)",
+          "Inventory-active indicator: blocks the bin for movement during the count",
+          "Movement type references for the IM posting of differences (OMLY)",
+          "Tip: the IM side is cleared with LI21; run LX23 afterward to confirm that IM and WM match."] },
       { title: "Replenishment (Fixed Bin)", desc: "Refill picking bins from reserve storage.",
         steps: ["Define fixed bin with min/max quantity (LS01N)", "Run replenishment (LP21)", "Transfer orders created", "Confirm TOs"],
         tcodes: [["LP21","Fixed bin replenishment"],["LP22","Replenishment by mat"],["LS03N","Display bin"]],
         config: ["Fixed bin assignment in material master Warehouse Mgmt view", "Storage type strategy FIXB/ replenishment indicator", "Min / max / replenishment quantity"] },
+      { title: "WM Integration Overview", desc: "How classic WM connects to Inventory Management (IM), Production (PP), Sales and Distribution (SD) and Quality Management (QM). IM keeps the quantity and value; WM keeps the quantity in bins.",
+        steps: ["A goods movement is posted in IM, or a delivery / order is created in the other module", "The system creates a transfer requirement (TR) for the WM-managed storage location", "Stock moves through an interim storage type (GR area, GI area, production supply area)", "A transfer order (TO) is created from the TR (LT04 / LT03)", "The TO is confirmed (LT12); the quant moves to its bin", "IM and WM quantities are compared and differences are cleared (LX23)"],
+        tcodes: [["LT04","TO from TR"],["LT03","TO from delivery"],["LT12","Confirm TO"],["LX23","Stock comparison IM-WM"],["LS24","Stock per bin"],["MMBE","IM stock overview"]],
+        config: ["Link: the plant / storage location has a warehouse number, so it is WM-managed.",
+          "Movement type reference: each IM movement type is linked to a WM movement type (OMLY).",
+          "Interim storage types (for example 902 GR area and 916 GI area) hold stock between IM and WM.",
+          "IM is the leading system for value; WM only holds quantities.",
+          "Integration points:",
+          "MM: goods receipt, goods issue, posting change, stock transfer",
+          "PP: material staging to the production supply area, production receipt",
+          "SD: delivery, picking, goods issue, customer returns",
+          "QM: inspection stock, usage decision, posting change",
+          "Differences between IM and WM stock are compared and cleared in LX23.",
+          "See the next scenarios for each integration."] },
+      { title: "MM-WM Integration", desc: "Procurement and stock movements that touch a WM-managed storage location: the goods receipt in IM creates the WM putaway, and a goods issue creates the WM removal.",
+        steps: ["Create the PO and post the goods receipt in IM (MIGO, mvt 101)", "Stock lands in the interim GR storage type (for example 902) and a TR is created", "Create the TO to put the stock away (LT04); the putaway strategy picks the bin", "Confirm the TO (LT12); stock moves from the GR area to the bin", "For a goods issue to a cost center (mvt 201) a TR is created and the stock is removed from the bin (LT04 / LT12)", "Compare IM and WM stock and clear differences (LX23)"],
+        tcodes: [["ME21N","Create PO"],["MIGO","GR / GI in IM"],["LT04","TO from TR"],["LT12","Confirm TO"],["LX23","Stock comparison IM-WM"],["LS24","Stock per bin"],["MMBE","Stock overview"]],
+        config: ["Storage location assigned to the warehouse number (OX09)", "Movement type references: IM to WM (OMLY)", "Interim storage types for GR and GI", "Putaway strategy and storage type indicator in the material master", "Storage type search and storage section search", "Negative stock and difference handling"] },
+      { title: "PP-WM Integration", desc: "Supply of components to production and the receipt of finished goods from production, in a WM-managed warehouse.",
+        steps: ["Create and release the production order (CO01 / CO02); the reservation is created", "Maintain the production supply area (PSA) and assign it to the material (PK05)", "Create the TR for the staging of the components (LB10); the stage can be pick parts or crate parts", "Create and confirm the TO to move the components to the PSA (LT04 / LT12)", "Post the goods issue to the order (MIGO, mvt 261) or backflush it with the confirmation (CO11N)", "Post the goods receipt of the finished product (MIGO, mvt 101); stock goes to the interim production GR area", "Create and confirm the TO to put the finished product away (LT04 / LT12)"],
+        tcodes: [["CO01","Create production order"],["CO02","Release production order"],["PK05","Production supply area"],["LB10","TR for the order"],["LT04","TO from TR"],["LT12","Confirm TO"],["MIGO","GI 261 / GR 101"],["CO11N","Confirmation and backflush"]],
+        config: ["Production supply area (PSA) and its storage bin", "Storage type for production supply and the interim GR area for production", "Staging method in the material master (pick parts, crate parts, release order parts)", "Backflush or manual GI in the work center / material", "Movement type references for 261 and 101 (OMLY)"] },
+      { title: "WM Concepts", desc: "The core concepts of classic WM in one place: control cycle (Kanban), transfer requirement, transfer order, quant and interim storage types. Use the topic index above to jump to a concept.",
+        steps: ["[Control Cycle] Maintain the production supply area and its storage bin (PK05)", "[Control Cycle] Make sure the material has the WM view and the storage type indicators (MM02)", "[Control Cycle] Create the control cycle (PK01): material, plant, PSA, replenishment strategy (stock transfer, in-house production, external procurement)", "[Control Cycle] Define the number of Kanbans, the quantity per Kanban and the container, and assign the supply source (WM storage type / bin)", "[Control Cycle] The Kanban is set to EMPTY (PK13N, or by scan on the container)", "[Control Cycle] The system creates a TR / TO (LT04) from the source storage type to the PSA bin", "[Control Cycle] Confirm the TO (LT12); the Kanban status changes to FULL (PK13N)", "[Control Cycle] Monitor the Kanbans and the control cycle (PK13N / PK09)", "[Transfer Requirement] A TR is created by an IM posting, a delivery, a production order, or manually (LB01)", "[Transfer Requirement] Check the open TRs (LB10) and create the TO from the TR (LT04)", "[Transfer Order] Create the TO: from a TR (LT04), from a delivery (LT03) or manually (LT01)", "[Transfer Order] Confirm the TO (LT12); cancel it if it is not needed (LT15)", "[Quant] The confirmed TO creates or changes the quant in the bin", "[Quant] Check the quants per bin (LS24 / LX02)", "[Interim Storage Types] Stock sits in an interim type (902 GR area, 916 GI area, 910 GI, 999 PI differences) between IM and WM", "[Interim Storage Types] A TO moves the stock out of the interim type to the bin, or into it before the goods issue", "[Stock Types] Goods receipt for a PO with inspection: stock is in quality inspection stock (Q) until the usage decision (QA11)", "[Stock Types] Usage decision releases the stock to unrestricted (321) or blocks it (350); a posting change (LU04) changes the stock type in WM", "[Stock Types] Customer return (651): the stock can go to returns stock (R) or to blocked stock (S) until it is checked", "[Stock Types] Special stock (for example sales order stock E, consignment K, subcontractor O) is shown with the special stock indicator and number, per bin (LS26)"],
+        tcodes: [["PK01","Create control cycle"],["PK02","Change control cycle"],["PK03","Display control cycle"],["PK05","Production supply area"],["PK13N","Kanban board / change status"],["PK09","Control cycle list"],["LB01","Create TR"],["LB10","TR list"],["LT01","Manual TO"],["LT04","TO from TR"],["LT03","TO from delivery"],["LT12","Confirm TO"],["LT15","Cancel TO"],["LS24","Stock per bin"],["LX02","Bin stock"],["LU04","Posting change"],["QA11","Usage decision"],["LS26","Special stock"]],
+        config: ["Control Cycle (Kanban):",
+          "Pull-based supply of components to the production supply area (PSA). The Kanban status drives the replenishment through WM transfer orders.",
+          "Where to start: SPRO > Production > Kanban > Control Cycle",
+          "Production supply area (PSA) with its WM storage type and bin (PK05)",
+          "Control cycle: one per material / plant / PSA. It holds the replenishment strategy, the number of Kanbans and the quantity per Kanban.",
+          "Replenishment strategies: stock transfer (WM TO from the source storage type), in-house production, external procurement.",
+          "Kanban container and the Kanban calculation profile (if the number of Kanbans is calculated).",
+          "Material master: MRP 4 view (Kanban indicator, REM profile) and WM view.",
+          "Movement type references for the TO to the PSA (OMLY)",
+          "The control cycle replaces the staging of the individual production orders: the supply is triggered by consumption (the empty Kanban), not by the order.",
+          "Transfer Requirement (TR):",
+          "A request to move stock. It does not move anything itself. Created by IM postings, deliveries, production orders or manually (LB01).",
+          "A TR is closed when the TOs for the full quantity are created.",
+          "Transfer Order (TO):",
+          "The instruction to move stock from a source bin to a destination bin. It has a header and items, and needs confirmation (LT12) to update the stock.",
+          "Created from a TR (LT04), from a delivery (LT03), or manually (LT01).",
+          "Quant:",
+          "The stock of one material, batch and stock type in one bin. It is created or changed by the TO confirmation, not by the TO creation.",
+          "Interim storage types:",
+          "Areas without strategies that hold stock between IM and WM: 902 GR area, 916 GI area, 910 GI, 999 PI differences.",
+          "Stock in an interim type must be moved or cleared; stuck stock there is a common source of IM-WM differences (LX23).",
+          "Stock Types:",
+          "The stock type (stock category) is a field of the quant. It says what the stock can be used for and is kept in WM and IM.",
+          "Unrestricted-use stock (blank): available for picking and delivery. Example: finished goods after a normal GR (101).",
+          "Quality inspection stock (Q): stock under inspection, not available. Example: GR for a material with inspection type 01, until the usage decision (QA11).",
+          "Blocked stock (S): stock that is held back. Example: damaged goods or a rejected inspection (350 posting change).",
+          "Returns stock (R): returned stock that is not yet checked. Example: a customer return (651) waiting for a decision.",
+          "Stock in transit: stock that is on the way between plants or storage locations (STO, mvt 303 / 305), not yet in the bin of the receiver.",
+          "Special stock (indicator): stock that belongs to a special owner or object. Examples: sales order stock (E), project stock (Q), consignment from the vendor (K), subcontractor stock (O), customer consignment (W).",
+          "Example flow: GR 101 to Q, usage decision, 321 to unrestricted or 350 to blocked, then the TO (LT04 / LT12) moves it to the storage bin.",
+          "Posting change (LU04) changes the stock type without moving the goods; the IM posting uses movement types 321, 322, 343, 344, 350.",
+          "Reports: LS24 (stock per material and stock type), LX02 (stock per bin), LS26 (special stock), MMBE (IM stock by type)."] },
+      { title: "SD-WM Integration", desc: "Sales deliveries that pick from a WM-managed warehouse: the delivery creates the transfer requirement, WM picks the stock and the goods issue posts the delivery.",
+        steps: ["Create the sales order (VA01)", "Create the outbound delivery (VL01N); the TR is created for picking", "Create the TO for the delivery (LT03); the removal strategy picks the bins", "Confirm the TO (LT12); the pick quantity is written to the delivery", "Post the goods issue for the delivery (VL02N, mvt 601); stock leaves the GI area (for example 916)", "Create the billing document (VF01)"],
+        tcodes: [["VA01","Create sales order"],["VL01N","Create outbound delivery"],["LT03","TO from delivery"],["LT12","Confirm TO"],["VL02N","Post goods issue"],["VF01","Create billing"],["LS24","Stock per bin"]],
+        config: ["Shipping point assigned to the warehouse number", "Picking relevance in the delivery item category", "Movement type reference for 601", "Removal strategy (for example FIFO) and storage type search", "GI area (for example 916) and staging area", "Delivery split and picking confirmation settings"] },
+      { title: "Returns in WM", desc: "Goods that come back into a WM-managed warehouse: a customer return (SD) or a return to the vendor (MM).",
+        steps: ["Customer return: create the returns order (VA01) and the returns delivery (VL01N)", "Post the goods receipt on the returns delivery (VL02N, mvt 651); stock goes to the interim GR area", "Create the TO and put the stock away (LT04 / LT12), or move it to the blocked / returns bin", "Vendor return: create the return PO item (ME21N) and post the return (MIGO, mvt 122)", "The stock is removed from the bin through a TR and TO (LT04 / LT12)", "Credit memo or invoice is created (VF01 / MIRO)"],
+        tcodes: [["VA01","Create returns order"],["VL01N","Create returns delivery"],["VL02N","Post goods receipt"],["ME21N","Create return PO"],["MIGO","Return to vendor (122)"],["LT04","TO from TR"],["LT12","Confirm TO"]],
+        config: ["Returns order type and returns delivery type", "Movement types 651 (customer return) and 122 (return to vendor)", "Blocked or returns storage type and the putaway strategy", "Movement type references (OMLY)"] },
+      { title: "QM-WM Integration", desc: "Goods that need inspection: stock is held in quality inspection, and WM follows the usage decision.",
+        steps: ["Post the goods receipt; the inspection lot is created and the stock is in quality inspection (MIGO, mvt 101)", "Putaway to the inspection storage type or area (LT04 / LT12)", "Record results and make the usage decision (QA11)", "The stock posting follows the decision: release to unrestricted (321) or block (350)", "A TR is created for the posting; create and confirm the TO to move the stock (LT04 / LT12)"],
+        tcodes: [["MIGO","GR with inspection lot"],["QA03","Display inspection lot"],["QA11","Usage decision"],["QA32","Inspection lot list"],["LT04","TO from TR"],["LT12","Confirm TO"],["MMBE","Stock overview"]],
+        config: ["Inspection type 01 in the material master (QM view)", "Quality inspection stock in the interim or inspection storage type", "Stock posting at the usage decision (movement types 321 and 350)", "Storage type for blocked and unrestricted stock"] },
+      { title: "HU Overview", desc: "What a handling unit is and the key terms. The details of set-up, inbound, outbound, movement and repack are in the other topics of this section.",
+        steps: ["An HU is a physical unit (pallet, box, carton) with its own number: the internal HU number, and optionally an external ID such as the SSCC", "An HU holds the packaging material and the packed stock; HUs can be nested, for example cartons on a pallet", "The HU number travels with the stock through GR, putaway, picking and GI", "HU status shows the stage of the HU: for example created, in stock, in the GI area, or issued (HUMO)"],
+        tcodes: [["HUMO","HU monitor: contents, status and history"],["HU03","Display HU"]],
+        config: ["Key terms: HU, packaging material (type VERP), packing instruction, external ID (SSCC), HU status", "HUM versus SUM: HUM (handling unit management) is cross-module (delivery, packing, WM). SUM (storage unit management) is a WM-only unit for storage.", "Needed: HU management active in the plant / storage location and in the storage type"] },
       { title: "WM Master Data", desc: "The master data every WM process depends on: warehouse number, storage types, sections, bins and the warehouse management views of the material master.",
         steps: ["Define the warehouse number and assign it to plant and storage location", "Define storage types and storage sections", "Create the storage bins (LS01N)", "Maintain the Warehouse Mgmt 1 and 2 views of the material master (MM02)", "Maintain fixed bins and control quantities (LS01N / MM02)", "Check bin master and stock per bin (LS03N / LX02)"],
         tcodes: [["LS01N","Create storage bin"],["LS02N","Change storage bin"],["LS03N","Display storage bin"],["MM02","Material master: WM views"],["LX02","Bin stock"],["LX03","Bin status report"],["LS24","Stock per bin"]],
         config: ["Warehouse number and its assignment to plant / storage location", "Storage types, sections and bin types", "Putaway and stock removal indicators on the storage type", "Strategies and search sequences", "Material master Warehouse Mgmt 1 and 2 views"] },
-      { title: "Interview Q&A (WM)", desc: "Common SAP WM interview questions with answers: basic, intermediate, advanced and scenario-based. Tap a question to see the answer.", qa: QA_WM, tcodes: [], config: [] },
-      { title: "Interview Scenarios (WM)", desc: "Scenario-based SAP WM interview questions (16-28) with answers. Answer tip: follow a structure (symptom, documents, root cause, fix and prevention), name T-codes and movement types, mention the FI impact, and say how you would prevent it.", qa: QA_WMS, qstart: 16, tcodes: [], config: [] },
-      { title: "Interview Quick Facts (WM)", desc: "Short factual WM questions: tables, transactions, interim storage types, reference movement type and strategy indicators. Some answers vary by SAP release and project configuration, so verify anything you plan to cite in a live system using the tables and T-codes given.", qa: QA_WMF, tcodes: [], config: [] },
-      { title: "Interview Q&A (Cross-Module MM-WM)", desc: "Interview questions on how MM (inventory management) and WM work together: inbound delivery, IM-WM interface, differences and FI impact.", qa: QA_X, tcodes: [], config: [] },
-      { title: "Interview Scenarios (Cross-Module MM-WM)", desc: "Cross-module scenario-based interview questions (29-33) with answers. Answer tip: follow a structure (symptom, documents, root cause, fix and prevention), name T-codes and movement types, mention the FI impact, and say how you would prevent it.", qa: QA_XS, qstart: 29, tcodes: [], config: [] }
+      { title: "Storage Types and Strategies", desc: "The kinds of storage types in a WM warehouse and the putaway and stock removal strategies that run on them. The storage type decides how stock is stored; the strategy decides which bin is chosen.",
+        steps: ["Define the storage types (SPRO) and set the storage type role: standard, interim, or special", "Set the putaway strategy and the stock removal strategy per storage type", "Define the storage type search sequence for putaway and for removal (OMLG / OMLV in the WM config)", "Set the storage type indicators in the material master WM 1 view (putaway and removal)", "Set the storage section indicator and the bin / pallet types if they are used", "Test: create a TO for putaway (LT04) and for removal (LT03 / LT04), and check the bin chosen"],
+        tcodes: [["LT04","TO from TR"],["LT03","TO from delivery"],["LS01N","Create storage bin"],["LX02","Bin stock"],["LX03","Bin status report"],["LS24","Stock per bin"],["MM02","Material master: WM views"]],
+        config: ["Types of storage types:",
+          "High rack storage (001): racks with many bins, used for pallets",
+          "Bulk storage (002): open area with no fixed bins, bins are created by the system as stock comes in",
+          "Fixed bin storage (003): one fixed bin per material, linked to the picking area",
+          "Picking area (004): small quantities, replenished from the reserve",
+          "Interim storage types: 902 GR area, 916 GI area, 910 GI, 999 PI differences",
+          "Putaway strategies:",
+          "Fixed bin (F): put away to the fixed bin of the material",
+          "Next empty bin (L): the first empty bin by the sort sequence",
+          "Open storage (C): stock goes into an open storage area, with a capacity check",
+          "Addition to existing stock (A): add to a bin that already has the same material and batch",
+          "Bulk storage (B): the system creates the bin, limited by the maximum number of bins",
+          "Pallet storage (P): by the storage unit type and the bin type",
+          "Near picking bin (K): next empty bin close to the fixed bin",
+          "Drive-in (I): for drive-in racks, by the storage section",
+          "Stock removal strategies:",
+          "FIFO (F): oldest goods receipt first",
+          "LIFO (L): newest goods receipt first",
+          "Shelf-life expiration date / FEFO (H): earliest expiry first",
+          "Partial quantities first and large / small quantities first: set by the removal indicator on the storage type",
+          "Fixed bin removal: from the fixed bin only",
+          "Storage type search sequence: the list of storage types the system tries in order, set per storage type indicator",
+          "Material master: storage type indicators decide the search sequence for putaway and removal"] },
+      { title: "Movement Type Configuration and IM-WM Interface", desc: "How an Inventory Management (IM) movement type is linked to a WM movement type, and where the two modules meet. IM posts the quantity and value; the interface decides whether a TR / TO is created and which interim storage type holds the stock.",
+        steps: ["Define the IM movement type, or use the standard one (for example 101, 261, 601, 321)", "Define the WM movement type (3 digits) and the reference movement type that links it to the IM movement type (OMLY)", "Set the TR and TO control per movement type: create the TR automatically or not, create the TO immediately, in the background, or manually", "Assign the interim storage type and bin per movement type and warehouse number (for example 902 for GR, 916 for GI, 999 for differences)", "Set the confirmation indicator (TO confirmation required or not) and the storage type search per movement type", "Test the flow: post the IM movement (MIGO), check the TR (LB10), create and confirm the TO (LT04 / LT12), compare with LX23"],
+        tcodes: [["OMJJ","IM movement type configuration"],["OMLY","WM movement types and references"],["MIGO","IM goods movement"],["LB10","TR list for the warehouse"],["LT04","TO from TR"],["LT12","Confirm TO"],["LX23","Stock comparison IM-WM"],["LI21","Clear differences in IM"]],
+        config: ["Where to start: SPRO > Logistics Execution > Warehouse Management > Interfaces > Inventory Management",
+          "WM movement types: 3-digit key. It controls the TO, the storage type search and the confirmation.",
+          "Reference movement type: the link from the IM movement type to the WM movement type. One WM movement type can serve several IM movement types.",
+          "TR / TO control: automatic TR creation, TO creation (immediate, background, manual), and the confirmation indicator.",
+          "Interim storage types and bins per movement type: GR area 902, GI area 916, PI differences 999, and the production areas.",
+          "Warehouse number assigned to the plant and the storage location (OX09). Without it, the storage location is not WM-managed.",
+          "Integration areas between IM and WM:",
+          "Goods receipt (101, 501, 651): IM posts the receipt; WM gets a TR for the putaway",
+          "Goods issue (201, 261, 601): IM posts the issue; WM gets a TR for the removal",
+          "Stock transfer (301, 311, 313 / 315): IM posts the transfer; WM moves the stock between storage locations or plants",
+          "Posting change (321, 322, 343, 344, 350): IM changes the stock type; WM changes the quant stock type",
+          "Physical inventory: WM differences (LI20) are posted to IM (LI21), with IM mvt 701 / 702 for differences",
+          "Differences between IM and WM: compared in LX23 and cleared with LI21 or a correction posting",
+          "Rule of thumb: IM leads for quantity and value; WM holds the quantity by bin only. IM and WM must always agree at storage location level.",
+          "Examples of WM movement types (WM mvt - ref. IM mvt - use - interim type):",
+          "101 - ref 101 - GR for a PO - TR to putaway from GR area 902",
+          "102 - ref 102 - reversal of the GR for a PO - TR to remove the stock from 902",
+          "261 - ref 261 - GI to a production order - TR to remove the stock to the production supply area",
+          "311 - ref 311 - transfer posting storage location to storage location - TR to move between the storage locations",
+          "321 - ref 321 - QM stock to unrestricted (posting change) - stock type change on the quant",
+          "350 - ref 350 - QM stock to blocked (posting change) - stock type change on the quant",
+          "501 - ref 501 - GR without a PO - TR to putaway from 902",
+          "601 - ref 601 - GI for a delivery - removal to the GI area 916, then PGI clears it",
+          "651 - ref 651 - GR for a customer return - TR to putaway from 902",
+          "701 / 702 - ref 701 / 702 - IM inventory difference (gain / loss) - clears the PI differences from 999",
+          "Note: the numbers above are typical standard setups. Check the movement type and its reference in your system (OMLY), because customers often copy the standard ones to Z types."] },
+      { title: "Interview Q&A (WM)", desc: "All WM interview material in one section: basic to advanced questions, scenario-based questions, quick facts, and the cross-module MM-WM questions and scenarios. Use the index above to jump to a group, and tap a question to see the answer. Answer tip for scenarios: follow a structure (symptom, documents, root cause, fix and prevention), name T-codes and movement types, mention the FI impact, and say how you would prevent it. Some quick-fact answers vary by SAP release, so verify them in a live system.", qa: QA_WM.concat(QA_WMS, QA_WMF, QA_X.map(q => ["Cross-Module Q&A"].concat(q.slice(1))), QA_XS.map(q => ["Cross-Module Scenarios"].concat(q.slice(1)))), tcodes: [], config: [] }
     ]
   },
   EWM: {
@@ -1160,7 +1503,34 @@ STEPS["20. Blanket PO"] = [
   ["Pay the vendor", "F110", N, "FI only: vendor reconciliation a/c and bank"]];
 REPORTS["20. Blanket PO"] = [["ME2N","POs by PO number (limit used)"],["ME2L","POs by vendor"],["ME2K","POs by account assignment"],["MIR6","Invoice overview"],["FBL1N","Vendor line items"]];
 KEYPOINTS["20. Blanket PO"] = ["Doc type NB; item cat B; account assignment cat K; validity dates; overall limit", "Release code and indicator on the PO", "Delivery within the validity period; no GR", "Doc type RE; invoice within the limit and validity; no GR/IR", "Limit used and remaining limit", "Overall limit and validity; ME22N", "Payment method and payment terms"];
+PREREQ["25. Split Valuation"] = COMMON_MM.concat(["Business agreement on the split rule (for example by origin) and the valuation types", "Valuation classes and G/L accounts exist for each valuation type", "Data-migration plan if stock already exists (the global switch affects all materials)"]);
+SPRO["25. Split Valuation"] = [["SPRO > MM > Valuation and Account Assignment > Split Valuation > Configure Split Valuation > Activate Split Valuation, Check Global Types",""],["SPRO > MM > Valuation and Account Assignment > Split Valuation > Configure Split Valuation > Global Types / Categories","OMWC"],["SPRO > MM > Valuation and Account Assignment > Account Determination > Configure Automatic Postings","OBYC"]];
+STEPS["25. Split Valuation"] = [
+  ["Activate split valuation and define the global valuation types", "SPRO", N, N],
+  ["Define the valuation category and assign the valuation types", "OMWC", N, N],
+  ["Check the valuation class to G/L account mapping per valuation type", "OBYC", N, "BSX, GBB, PRD per valuation class of each type"],
+  ["Enter the valuation category and the price data of the first valuation type", "MM01 / MM02", N, N],
+  ["Create the remaining valuation types with their own price and class", "MM01 / MM02", N, N],
+  ["Create the PO with the valuation type in the item", "ME21N", N, N],
+  ["Post the goods receipt to the valuation type", "MIGO", N, "Stock account (BSX) of the type's valuation class; GR/IR (WRX)"],
+  ["Post goods issue / transfer with the valuation type", "MIGO", N, "Consumption (GBB) at the price of that type"],
+  ["Check stock per valuation type", "MMBE / MB52", N, N]];
+REPORTS["25. Split Valuation"] = [["MMBE","Stock overview"],["MB52","Warehouse stocks of material (per valuation type)"],["MB51","Material document list"],["MR51","Accounting documents for material"],["MBEW","Valuation data table (one row per type)"]];
+KEYPOINTS["25. Split Valuation"] = ["Global switch; global valuation types", "Valuation category and its type assignment; OMWC", "Valuation class per type; BSX, GBB, PRD", "Valuation category in the material master; price control, price, class", "One accounting segment per type (MBEW)", "Valuation Type field in the PO item", "Stock posts to the matching type", "Valuation type must be specified", "Stock and value per valuation type"];
 PREREQ["21. MM Master Data"] = ["Company code, plant, storage location and purchasing org defined", "Material types, number ranges and account groups configured", "Valuation classes and GL accounts created", "Authorization to create master data"];
+PREREQ["WM Configuration"] = ["Plant and storage location exist", "Warehouse layout agreed: storage types, sections and bin structure", "Putaway and removal strategies agreed with the business", "Authorization for SPRO and the Warehouse Management IMG"];
+SPRO["WM Configuration"] = [["SPRO > Logistics Execution > Warehouse Management > Master Data > Define Warehouse Number","OX09"],["SPRO > LE > WM > Master Data > Assign Warehouse Number to Plant / Storage Location","OX09"],["SPRO > LE > WM > Master Data > Storage Types > Define Storage Type","OMLY"],["SPRO > LE > WM > Master Data > Define Storage Section","OMLY"],["SPRO > LE > WM > Master Data > Define Storage Bin Structure","OMLY"]];
+STEPS["WM Configuration"] = [
+  ["Define the warehouse number", "OX09", N, N],
+  ["Assign the warehouse number to the plant and storage location", "OX09", N, N],
+  ["Define storage types, including the interim types 902 and 916", "SPRO", N, N],
+  ["Define storage sections and the bin structure; create the bins", "LS01N", N, N],
+  ["Set the putaway and removal strategies on the storage types", "SPRO", N, N],
+  ["Define the movement type references (IM to WM)", "OMLY", N, N],
+  ["Maintain the WM view of the material master", "MM01 / MM02", N, N],
+  ["Test: GR, putaway and picking", "MIGO / LT04", N, "IM posting as usual; WM moves are quantity only"]];
+REPORTS["WM Configuration"] = [["LS03N","Display storage bin"],["LX02","Bin stock"],["LX03","Bin status report"],["LS24","Stock per bin"]];
+KEYPOINTS["WM Configuration"] = ["Warehouse number; one per physical warehouse", "Plant and storage location assignment", "Storage type role; interim types 902 / 916", "Bin type; section; max weight", "Putaway and removal strategy indicators", "IM to WM movement type reference", "Storage type and section indicators in the material master", "TR, TO and confirmation"];
 PREREQ["WM Master Data"] = ["Plant and storage location exist", "Warehouse number assigned to plant / storage location", "Material master exists with plant data"];
 PREREQ["EWM Master Data"] = ["EWM system or embedded EWM active", "ERP plant and storage location exist", "CIF or BP integration active for replication"];
 SPRO["21. MM Master Data"] = [["SPRO > Logistics - General > Material Master > Basic Settings > Define Attributes of Material Types","OMS2"],["SPRO > Logistics - General > Material Master > Basic Settings > Define Number Ranges","MMNR"],["SPRO > Logistics - General > Material Master > Field Selection > Maintain Field Selection","OMSR"],["SPRO > MM > Purchasing > Vendor Master > Define Account Groups and Field Selection","OBD3"],["SPRO > MM > Purchasing > Conditions > Define Condition Types","M/06"]];
@@ -1874,6 +2244,35 @@ CGUIDE[W3] = [["Stock removal strategy","OMLG","Pick by HU"], ["Packing instruct
 CGUIDE[W4] = [["Movement types","OMLY","Movement types for HU transfers"]];
 CGUIDE[W5] = [["Status profile","OVHU","Allowed HU actions"], ["Authorizations","PFCG","HU packing and deletion"]];
 
+// ---- Merge the five HU scenarios into one section: HU Management ----
+{
+  const HUM = "HU Management";
+  const parts = [["HU Overview", "Overview"], [W1, "Set-up"], [W2, "Inbound"], [W3, "Outbound"], [W4, "Movement"], [W5, "Repack"]];
+  const sc = DATA.WM.scenarios;
+  const olds = parts.map(p => sc.find(s => s.title === p[0]));
+  const uniq = (a, k) => { const seen = new Set(); return a.filter(x => { const key = k(x); if (seen.has(key)) return false; seen.add(key); return true; }); };
+  const cat = f => [].concat(...parts.map((p, i) => f(p, olds[i]) || []));
+  const pre = p => `[${p[1]}] `;
+  const first = sc.indexOf(olds[0]);
+  const merged = {
+    title: HUM,
+    desc: "All handling unit (HU) processes in one section: master data and set-up, inbound (GR to putaway), outbound (picking and packing), HU movement and posting change, and repack, unpack and delete. An HU is a physical unit (pallet, box) with its own number; the HU number travels with the stock through the warehouse.",
+    steps: cat((p, o) => o.steps.map(s => pre(p) + s)),
+    tcodes: uniq(cat((p, o) => o.tcodes), t => t[0]),
+    config: cat((p, o) => [`${p[1]}:`].concat(o.config))
+  };
+  sc.splice(first, 0, merged);
+  olds.forEach(o => sc.splice(sc.indexOf(o), 1));
+  PREREQ[HUM] = uniq(cat(p => PREREQ[p[0]]), x => x);
+  SPRO[HUM] = uniq(cat(p => SPRO[p[0]]), x => x[0]);
+  const huSteps = (p, o) => STEPS[p[0]] || o.steps.map(s => [s, N, N, N]);
+  STEPS[HUM] = cat((p, o) => huSteps(p, o).map(r => [pre(p) + r[0]].concat(r.slice(1))));
+  KEYPOINTS[HUM] = cat((p, o) => KEYPOINTS[p[0]] || huSteps(p, o).map(() => N));
+  REPORTS[HUM] = uniq(cat(p => REPORTS[p[0]]), x => x[0]);
+  GUIDE[HUM] = cat(p => (GUIDE[p[0]] || []).map(g => [pre(p) + g[0]].concat(g.slice(1))));
+  CGUIDE[HUM] = cat(p => CGUIDE[p[0]]);
+}
+
 // ---- WM Integration scenarios ----
 const I1 = "Integration: WM with MM (IM-WM)", I2 = "Integration: WM with SD (Delivery)", I3 = "Integration: WM with PP (Production Supply)", I4 = "Integration: WM with QM (Inspection)", I5 = "Integration: WM with External Systems";
 DATA.WM.scenarios.push(
@@ -1979,6 +2378,34 @@ CGUIDE[I2] = [["Warehouse determination","OVL3","Shipping point and storage loca
 CGUIDE[I3] = [["Supply area","PK05","Production supply area"], ["Staging","OMLY","Staging type and indicator"]];
 CGUIDE[I4] = [["QM storage type","OMLY","Stock category Q"], ["Inspection type","SPRO","01 for the goods receipt"]];
 CGUIDE[I5] = [["Partner profile","WE20","Outbound and inbound message types"], ["Port","WE21","Connection to the external system"], ["RF menu","LM00","User profile and menu"]];
+
+// ---- Merge the five WM integration scenarios into one section ----
+{
+  const WI = "WM Integration (MM, SD, PP, QM, External)";
+  const parts = [["WM Integration Overview", "Overview"], ["MM-WM Integration", "MM-WM"], ["PP-WM Integration", "PP-WM"], ["SD-WM Integration", "SD-WM"], ["QM-WM Integration", "QM-WM"], [I1, "MM"], [I2, "SD"], [I3, "PP"], [I4, "QM"], [I5, "External"]];
+  const sc = DATA.WM.scenarios;
+  const olds = parts.map(p => sc.find(s => s.title === p[0]));
+  const uniq = (a, k) => { const seen = new Set(); return a.filter(x => { const key = k(x); if (seen.has(key)) return false; seen.add(key); return true; }); };
+  const cat = f => [].concat(...parts.map((p, i) => f(p, olds[i]) || []));
+  const pre = p => `[${p[1]}] `;
+  const first = sc.indexOf(olds[0]);
+  sc.splice(first, 0, {
+    title: WI,
+    desc: "How classic WM connects to the other areas, in one section: MM (Inventory Management), SD (delivery), PP (production supply), QM (inspection) and external systems (IDoc, RF). IM keeps quantity and value, WM keeps the quantity in bins, and the TR / TO links the two.",
+    steps: cat((p, o) => o.steps.map(s => pre(p) + s)),
+    tcodes: uniq(cat((p, o) => o.tcodes), t => t[0]),
+    config: cat((p, o) => [`${p[1]}:`].concat(o.config))
+  });
+  olds.forEach(o => sc.splice(sc.indexOf(o), 1));
+  PREREQ[WI] = uniq(cat(p => PREREQ[p[0]]), x => x);
+  SPRO[WI] = uniq(cat(p => SPRO[p[0]]), x => x[0]);
+  const stepsOf = (p, o) => STEPS[p[0]] || o.steps.map(s => [s, N, N, N]);
+  STEPS[WI] = cat((p, o) => stepsOf(p, o).map(r => [pre(p) + r[0]].concat(r.slice(1))));
+  KEYPOINTS[WI] = cat((p, o) => KEYPOINTS[p[0]] || stepsOf(p, o).map(() => N));
+  REPORTS[WI] = uniq(cat(p => REPORTS[p[0]]), x => x[0]);
+  GUIDE[WI] = cat(p => (GUIDE[p[0]] || []).map(g => [pre(p) + g[0]].concat(g.slice(1))));
+  CGUIDE[WI] = cat(p => CGUIDE[p[0]]);
+}
 
 // ---- WM Master Data (detail) and WM Reports ----
 const M1 = "WM Master Data: Bins, Quants and Control", M2 = "WM Reports";
@@ -2590,6 +3017,232 @@ function initActs(key, i) {
   };
 }
 
+DATA.ERP = { name: "ERP", sub: "Concepts & Use Cases", scenarios: [
+  { title: "1. ERP Fundamentals", desc: "What an ERP system is, why companies use it, and the vocabulary behind SAP. Tap a question to see the answer.", qa: [
+    ["Basics", "What is ERP?", "Enterprise Resource Planning is an integrated software suite that runs core business processes (finance, procurement, inventory, production, sales, HR) on one shared database. Every department works on the same data, so a posting in one area (for example a goods receipt) updates the others (inventory, finance) in real time."],
+    ["Basics", "Why do companies implement ERP?", "- One source of truth instead of many disconnected spreadsheets and systems.\n- Process standardisation and fewer manual hand-offs.\n- Real-time reporting and better control (audit trail, approvals).\n- Lower inventory and working-capital cost through better planning.\n- Compliance with tax and statutory rules."],
+    ["Basics", "What are the main ERP modules?", "Finance (FI/CO), Materials Management (MM), Sales and Distribution (SD), Production Planning (PP), Warehouse Management (WM/EWM), Plant Maintenance (PM), Quality Management (QM), Human Capital Management (HCM), and Project System (PS). In SAP they share master data and are integrated through account determination and document flow."],
+    ["Basics", "What is master data vs transactional data?", "Master data changes rarely and is reused (material, vendor, customer, G/L account, BOM). Transactional data is created by business events and references master data (purchase order, goods receipt, invoice, sales order). Poor master data is the most common cause of ERP process errors."],
+    ["Basics", "What is an organizational structure in SAP?", "The enterprise model: Client → Company Code (legal entity, FI) → Plant → Storage Location, plus Purchasing Org/Group, Sales Org/Distribution Channel/Division, and Controlling Area. It decides who can post, where stock lives, and how reporting rolls up."],
+    ["Basics", "What is a document flow?", "Each business step creates a document that links to the previous one (PR → PO → GR → Invoice → Payment; Sales Order → Delivery → Billing). The chain gives traceability and lets the system check each step against the last (for example the 3-way match)."],
+    ["Basics", "What is integration in ERP?", "A single event triggers all dependent postings automatically. Example: a goods receipt against a PO increases stock (MM), posts Dr Inventory / Cr GR/IR (FI), and updates open PO quantity (purchasing, MRP) in one transaction."],
+    ["Intermediate", "ERP vs best-of-breed systems", "ERP: one vendor suite, integrated data, easier reporting, but less flexibility per function. Best-of-breed: the strongest tool per function, but integration and master-data sync are costly. Many companies run ERP as the core and add specialist tools (WMS, TMS, CRM) around it."],
+    ["Intermediate", "What is SAP ECC vs S/4HANA?", "ECC is the older suite that runs on any database. S/4HANA is the current generation on the HANA in-memory database, with a simplified data model (for example MATDOC for material documents, Business Partner for vendor and customer), Fiori UX and embedded analytics. ECC mainstream maintenance ends in 2027."],
+    ["Intermediate", "What are the ERP deployment options?", "On-premise (own data centre), private cloud (hosted single-tenant, RISE with SAP), and public cloud (multi-tenant, GROW with SAP). Public cloud has the least customisation and fastest upgrades; on-premise has the most freedom and the most upkeep."],
+    ["Advanced", "What are the phases of an SAP implementation?", "SAP Activate: Discover, Prepare, Explore (fit-to-standard), Realize (configure, build, test), Deploy (cutover, data migration, training), and Run. Older ASAP methodology: Project Preparation, Business Blueprint, Realization, Final Preparation, Go-Live and Support."],
+    ["Advanced", "What are RICEFW objects?", "Reports, Interfaces, Conversions, Enhancements, Forms and Workflow: the custom development items in a project. The goal is to keep them low and stay close to standard (clean core)."]
+  ], tcodes: [], config: [] },
+  { title: "2. ERP Use Cases by Industry", desc: "How ERP is used in real businesses: the typical problem, the SAP processes involved, and the outcome.", qa: [
+    ["Manufacturing", "Make-to-stock production", "Problem: stock-outs and excess inventory. Solution: forecast demand, run MRP (MD01) to create planned orders and PRs, convert to production orders, issue components (261), receive finished goods (101). Outcome: components are available when needed and inventory value is controlled."],
+    ["Manufacturing", "Make-to-order and engineer-to-order", "Customer orders drive production. Sales order with requirement type creates the demand, special stock (E or Q) keeps stock tied to the order, and costs collect on the order or WBS element. Used for machinery, shipbuilding and custom equipment."],
+    ["Retail", "Replenishment of stores", "Distribution centre buys from vendors (PO), receives and cross-docks to stores via stock transport orders (UB), with replenishment by reorder point or forecast. Outcome: shelves stay stocked with low safety stock."],
+    ["Retail", "Promotion and pricing", "Condition records (price, discount, promotion) apply to articles for a validity period. Billing and POS data feed back for margin analysis."],
+    ["Pharma and Food", "Batch and shelf-life control", "Batch management with expiry (SLED), FEFO picking (WM strategy H), quality inspection lots (QA01) and usage decision. Full batch traceability supports recall and regulatory audit (GMP, FDA)."],
+    ["Logistics", "Warehouse and distribution", "Inbound delivery, putaway by strategy, wave picking, packing, loading and goods issue, with RF devices and yard management in EWM. Outcome: faster pick time and accurate stock at bin level."],
+    ["Utilities and Oil and Gas", "Asset maintenance", "Functional locations and equipment carry notifications and orders (PM). Preventive maintenance plans schedule inspections, spare parts are reserved from MM, and costs settle to cost centers. Outcome: less unplanned downtime."],
+    ["Services", "Project-based billing", "Project System structures work in WBS elements, time is booked through CATS, and billing is created from the project (milestone or time-and-material). Used by IT services and construction firms."],
+    ["Public Sector", "Budget-controlled procurement", "Funds management reserves budget on the PR, checks availability on the PO, and consumes it at invoice. Release strategy enforces approval limits."],
+    ["Automotive", "Just-in-time supply", "Scheduling agreements with JIT/JIS delivery schedules, EDI to suppliers, and subcontracting for components. Outcome: minimal stock on the line."]
+  ], tcodes: [], config: [] },
+  { title: "3. End-to-End Business Processes", desc: "The major cross-module processes that an ERP runs, with the main steps and documents.", qa: [
+    ["Core processes", "Procure-to-Pay (P2P)", "PR (ME51N) → RFQ (ME41) → PO (ME21N) → Goods Receipt (MIGO, 101) → Invoice Verification (MIRO) → Payment (F110). FI impact: GR posts Dr Inventory / Cr GR/IR; invoice posts Dr GR/IR / Cr Vendor; payment posts Dr Vendor / Cr Bank."],
+    ["Core processes", "Order-to-Cash (O2C)", "Inquiry → Quotation → Sales Order (VA01) → Delivery (VL01N) → Pick/Pack → Post Goods Issue (601) → Billing (VF01) → Incoming payment (F-28). FI impact: PGI posts Dr COGS / Cr Inventory; billing posts Dr Customer / Cr Revenue."],
+    ["Core processes", "Plan-to-Produce", "Demand planning → MRP (MD01) → Planned order → Production order (CO01) → Component issue (261) → Confirmation (CO11N) → Goods receipt (101) → Order settlement (KO88)."],
+    ["Core processes", "Record-to-Report (R2R)", "Journal postings, accruals, asset depreciation (AFAB), foreign currency valuation (F.05), period-end closing, financial statements. The final goal is a reliable balance sheet and P&L."],
+    ["Core processes", "Hire-to-Retire", "Recruitment, onboarding, time management, payroll, benefits and offboarding in HCM / SuccessFactors, with payroll postings to FI."],
+    ["Core processes", "Acquire-to-Retire (assets)", "Asset acquisition (AS01, or from PO with account assignment A), depreciation run (AFAB), transfers, and retirement (ABAVN). Asset values post to FI automatically."],
+    ["Core processes", "Inventory-to-Cost", "Stock postings carry value. Cost of goods sold, price differences, and revaluation flow to CO. Material Ledger gives actual cost and period-end variance allocation."],
+    ["Core processes", "Quality management", "Inspection lot (QA01) created at GR or production, results recorded (QE01), usage decision (QA11), with stock released, blocked or returned."],
+    ["Core processes", "Intercompany processing", "One company code sells to another through an intercompany STO or sales order, with billing (IV) between entities and elimination at consolidation."],
+    ["Core processes", "Period-end closing in MM", "Close MM periods (MMPV), run GR/IR analysis, post accruals, run the Material Ledger close (CKMLCP), and reconcile stock to G/L (MB5L vs FS10N)."]
+  ], tcodes: [], config: [] },
+  { title: "4. Master Data, Controls and Reporting", desc: "Concepts that keep ERP data accurate and auditable: master data, authorisation, approvals and reporting.", qa: [
+    ["Data and control", "Material master views", "Basic Data, Purchasing, MRP 1-4, Plant/Storage, Accounting, Quality, Sales. Each view is maintained by the department that owns it, which is why a data-governance process is needed."],
+    ["Data and control", "Business Partner (S/4HANA)", "Vendor and customer master are unified under the Business Partner (BP). One partner can hold both roles. Customer-Vendor Integration (CVI) keeps the old tables in sync."],
+    ["Data and control", "Authorisation concept", "Users get roles (PFCG) made of authorisation objects with field values (for example plant, company code, activity). Segregation of duties (SoD) means that nobody can create a vendor, post the PO and approve the payment."],
+    ["Data and control", "Release strategy and workflow", "Approvals are driven by value, plant, or group. PRs and POs are released step-by-step by assigned approvers, and the system blocks further processing until released."],
+    ["Data and control", "Number ranges", "Each document type has an internal or external number range (SNRO, OMH7). Gaps and overlaps are checked for audit."],
+    ["Data and control", "Change documents and audit trail", "Changes to master data and key documents are logged with user, date, and old/new values (CDHDR/CDPOS, display in the change log of each object)."],
+    ["Reporting", "Operational reporting", "Standard reports per module (ME2N, MB51, MMBE, LX02, VA05) and ALV lists with variants and export to Excel."],
+    ["Reporting", "Embedded analytics and Fiori", "In S/4HANA, CDS views and Fiori apps give real-time analytics on live data without a separate warehouse."],
+    ["Reporting", "SAP BW and Analytics Cloud", "Used for cross-system, historical and planning scenarios. Data is extracted from ERP and modelled for dashboards."],
+    ["Reporting", "KPIs by area", "Procurement: spend, PO cycle time, 3-way match rate. Inventory: turns, days of stock, accuracy. Sales: order fill rate, on-time delivery, DSO. Warehouse: pick lines per hour, dock-to-stock time."]
+  ], tcodes: [], config: [] },
+  { title: "5. Inventory & Production Concepts (FIFO, LIFO, FEFO, MTO...)", desc: "Stock rotation, valuation and production strategies used in ERP, with how SAP handles each one.", qa: [
+    ["Stock rotation", "FIFO (First In, First Out)", "The oldest stock is issued first. Use it for goods that age or go out of style, and for general warehouse picking. SAP: WM removal strategy F (FIFO) in the storage type, based on the goods receipt date of the quant. In EWM it is the stock removal rule FIFO. Valuation: SAP has no FIFO price control, but a FIFO valuation can be run for balance-sheet reporting (MRF1)."],
+    ["Stock rotation", "LIFO (Last In, First Out)", "The newest stock is issued first. Use it for non-perishable bulk goods stored in deep lanes (drive-in racks, coal, sand), where taking the oldest is physically hard. SAP: WM removal strategy L (LIFO). LIFO valuation is also a legal inventory method in some countries (for example the US, Germany); SAP supports it as a periodic valuation (MRL1 and related LIFO valuation transactions, with LIFO pools). It is not allowed under IFRS."],
+    ["Stock rotation", "FEFO (First Expired, First Out)", "Stock closest to its expiry date is issued first, whatever the receipt date. Use it for food, pharma, chemicals and cosmetics. SAP: activate batch management and shelf-life data (SLED, minimum remaining shelf life, total shelf life) in the material master, then use WM removal strategy H (FEFO) or batch determination (by expiry date) in deliveries and production. Prevents write-offs and customer complaints for short-dated goods."],
+    ["Stock rotation", "FIFO vs LIFO vs FEFO: how to choose", "- FIFO: generic, age-based, best default.\n- LIFO: deep-lane storage, or a tax/valuation method where permitted.\n- FEFO: anything with an expiry date; it overrides FIFO because receipt date does not show shelf life.\nA warehouse can set a different strategy per storage type."],
+    ["Stock rotation", "Other WM removal strategies", "Stock removal by quantity (picks whole pallets first, then loose), partial quantity (M), and strategy by bin coordinates (shortest path). Putaway: fixed bin, open storage, next empty bin, near picking bin, addition to existing stock."],
+    ["Valuation", "Standard price vs Moving Average Price", "Standard price (S): fixed price, and every variance goes to a price-difference account. MAP (V): the price is recalculated at each receipt. Choose S for stable production costing and V for trading goods and raw materials with price swings."],
+    ["Valuation", "Weighted average and split valuation", "Weighted average equals MAP. Split valuation keeps separate prices for the same material (for example domestic vs import, or by batch) so the cost of each lot stays visible."],
+    ["Production strategy", "Make-to-Order (MTO)", "Production starts only after a customer order is received. No finished goods stock is planned. The sales order drives the requirement and the stock is reserved for that order (special stock E). Pros: no finished-goods stock, product fits the customer. Cons: longer lead time, harder capacity planning. SAP: planning strategy 20 (MTO) for standard items, with requirement type KE; the sales order creates a planned order or production order tied to it."],
+    ["Production strategy", "Make-to-Stock (MTS)", "Goods are produced against a forecast and kept in stock. Sales orders are fulfilled from stock. Pros: fast delivery. Cons: forecast risk and holding cost. SAP: planning strategy 10 (net requirements planning) with requirement type LSF."],
+    ["Production strategy", "Assemble-to-Order (ATO)", "Components or sub-assemblies are stocked, and the final assembly is done only once the customer order arrives. Used by PC makers and furniture. SAP: planning strategies for assembly processing (for example 81 or 82), or planning with a planning material. Verify the exact strategy in your system (OPPS)."],
+    ["Production strategy", "Engineer-to-Order (ETO)", "The product is designed and built to a customer specification, typically in projects (capital equipment, ships). Costs collect on a WBS element or project. SAP: Project System, with requirement type KEK or KEKP and special stock Q (project stock)."],
+    ["Production strategy", "Make-to-Order with variants (configurable product)", "Configurable materials (variant configuration) let customers choose options on the sales order. The system explodes a BOM and routing to match, and production follows the order. SAP: class type 300, characteristic and dependencies, strategy 25 (MTO for variants)."],
+    ["Production strategy", "Repetitive and Process manufacturing", "Repetitive: high-volume, same product on a line, using run schedules instead of individual orders. Process: batches with recipes (food, chemicals) using process orders (PP-PI)."],
+    ["Planning", "MRP and reorder-point planning", "MRP (MRP type PD) plans from demand and BOM. Reorder-point planning (VB) triggers a replenishment when stock falls below the reorder point. Consumption-based planning suits low-value, regular items."],
+    ["Planning", "Safety stock and service level", "Extra stock that protects against demand or supply variation. Maintained in the MRP 2 view. Higher service level means higher safety stock and higher cost."],
+    ["Planning", "Lot-sizing", "Lot-for-lot (EX), fixed (FX), replenish to maximum (HB), and period lot sizes (WB, MB). The right lot size balances setup and holding cost."],
+    ["Planning", "ABC analysis", "Classifies items by value or movement: A (few items, most value, tight control), B (medium), C (many items, low value, loose control). Drives cycle-counting frequency (A counted most often) and safety-stock policy."],
+    ["Planning", "EOQ (Economic Order Quantity)", "The order quantity that minimises ordering plus holding cost. Formula: EOQ = square root of (2 x annual demand x order cost / holding cost per unit). In SAP it is approximated through lot-size settings."],
+    ["Supply strategy", "Just-in-Time (JIT) and Kanban", "Goods arrive just when they are needed. Kanban uses a signal (card or container) to trigger replenishment. SAP: scheduling agreements with JIT delivery schedules and the Kanban control cycles (PK01) in PP."],
+    ["Supply strategy", "Drop shipment (third-party order)", "The vendor ships directly to the customer. No stock in your warehouse. SAP: sales order item category TAS creates a PR/PO automatically, the vendor delivers to the customer, and the vendor invoice posts in MIRO, followed by billing."],
+    ["Supply strategy", "Cross-docking", "Inbound goods move straight to outbound without putaway. It reduces handling and storage time. SAP: planned or opportunistic cross-docking in WM or EWM."],
+    ["Supply strategy", "Vendor-Managed Inventory (VMI) and Consignment", "The vendor monitors and replenishes your stock. In consignment, the vendor still owns the stock until you consume it (special stock K), and the liability arises at withdrawal, settled with MRKO."],
+    ["Supply strategy", "Backorder and Available-to-Promise (ATP)", "ATP checks whether stock and planned receipts can cover the requested quantity on the requested date, and confirms schedule lines. If not, the shortfall becomes a backorder that is rescheduled through backorder processing (V_RA)."]
+  ], tcodes: [], config: [] },
+  { title: "6. Special Procurement Cases (Subcontract, Consignment, One-Time Vendor, Returnable Packaging, Free PO, Sampling)", desc: "Procurement situations that differ from a normal stock PO: what each one is, when it is used, and how SAP processes it.", qa: [
+    ["Subcontracting", "What is subcontracting?", "You buy a finished or semi-finished product, but the vendor makes it from components that you supply. You pay only the processing (labour) charge plus any components the vendor adds. Example: a garment maker supplies cloth and thread to a tailoring unit and receives stitched shirts."],
+    ["Subcontracting", "How does subcontracting work in SAP?", "1. Maintain the subcontracting BOM (CS01) for the finished material.\n2. Create a PO with item category L (ME21N), for the finished material, with the processing price.\n3. Send the components to the vendor: movement type 541 (ME2O or MIGO). Stock moves to the vendor's subcontractor stock (special stock O), still owned by you.\n4. Goods receipt of the finished product (101). The system also consumes the components from vendor stock (543).\n5. Invoice for the processing charge (MIRO)."],
+    ["Subcontracting", "Subcontracting: key points", "- Components stay in your valuation while at the vendor.\n- Quantity difference: if the vendor uses more or less, adjust with 543 or return with 542.\n- Stock is visible per vendor (MMBE or MB5B, report ME2O for requirements).\n- Reporting: MBLB lists stock at subcontractors."],
+    ["Consignment", "What is consignment?", "The vendor places stock at your site, but still owns it. You pay only when you take it for use. Used when the buyer wants goods on hand without tying up cash. Example: a hospital holds a vendor's implants and pays only for those used."],
+    ["Consignment", "How does consignment work in SAP?", "1. Create an info record with procurement type K (consignment) and the consignment price (ME11).\n2. Create a PO with item category K, or let MRP create it; no PO is needed in some setups.\n3. Goods receipt (101): stock goes into consignment stock (special stock K). It is non-valuated, so there is no FI posting.\n4. Withdrawal: when consumed (201 K for a cost center, 261 K for an order), the system creates a liability to the vendor.\n5. Settle with MRKO, which posts the vendor invoice automatically for the consumed quantity.\nTo buy it outright, transfer to own stock with 411 K."],
+    ["Consignment", "Subcontracting vs consignment", "Subcontracting: you own the components and the vendor works on them; you pay for the service. Consignment: the vendor owns the goods; you pay for what you consume. Both use special stock (O vs K) and are visible by vendor."],
+    ["One-time vendor", "What is a one-time vendor?", "A vendor you buy from rarely, so you do not create a full vendor master. One master record (account group CPD, the 'one-time account') is reused for all such vendors. The name, address and bank details are entered on each document instead of being stored in the master."],
+    ["One-time vendor", "How does a one-time vendor work in SAP?", "1. Create the PO with the CPD vendor number (ME21N).\n2. The system asks for the vendor's name and address on the PO.\n3. In MIRO (or FB60), enter the payee address and bank details on the invoice (Payee tab).\n4. The payment run (F110) uses the data on the document.\nReporting per real vendor is harder, because all line items sit on one account. Use controls and approvals to prevent misuse and duplicate payments."],
+    ["Returnable packaging", "What is returnable packaging (return packing)?", "Reusable packaging that comes with the goods and goes back to the vendor, such as pallets, crates, gas cylinders and drums. You do not own it permanently. It is tracked as a separate stock and either returned or paid for if lost or kept. Note: this entry assumes 'return packing' means returnable packaging. If you meant returning goods with their packing, see the return-to-vendor entry in the MM Interview Q&A."],
+    ["Returnable packaging", "How is returnable packaging handled in SAP?", "- Create the packaging as a material of type LEIH (returnable packaging).\n- Include it in the delivery (as a packaging item) so that the receiver's stock records it.\n- At the vendor or customer it is shown as special stock, so you can see how many pallets or crates are outside.\n- Return it with a return delivery, or post a charge if it is not returned.\n- Handling Unit Management (HUM) can also track packaging as a handling unit. The exact special-stock indicators and set-up depend on the version, so verify them in your system."],
+    ["Free PO", "What is a free PO (free of charge item)?", "A PO item for goods that the vendor supplies at no cost, such as free goods in a promotion, replacement parts under warranty, or a free sample. The item has a quantity but a zero price."],
+    ["Free PO", "How is a free PO processed in SAP?", "1. In ME21N, tick the Free of charge indicator on the PO item (field in the item detail), or enter a zero net price.\n2. Goods receipt (101) is posted as usual, with zero value. Stock quantity increases, and no value is added.\n3. No invoice is expected, so the Invoice receipt indicator is switched off and the item is not in MIRO.\nWith moving average price, free receipts reduce the average price, so use caution. For free goods with a paid PO, a free-goods discount in the condition or an additional free-goods item is used."],
+    ["Sampling", "What does sampling mean in procurement and sales?", "Three common meanings:\n- Purchasing sample: you receive a sample from a vendor for evaluation, often as a free PO or a no-charge delivery.\n- Sales sample: you send a free sample to a customer for promotion, using a free-of-charge delivery (order type FD, item category TANN) with cost charged to a marketing cost center.\n- Quality sampling: QM inspects a sample (not every unit) from a lot, based on a sampling procedure such as AQL."],
+    ["Sampling", "How is a quality sample handled in SAP?", "1. An inspection lot (QA01) is created automatically at goods receipt or production, based on the inspection type in the material master.\n2. The sampling procedure and inspection plan decide the sample size.\n3. Results are recorded (QE01), and a usage decision (QA11) releases, blocks or returns the stock.\nA physical sample can be drawn and logged with QPR1."],
+    ["Sampling", "Free sample to a customer: FI view", "The goods issue posts Dr Sales promotion/marketing expense (or cost center) and Cr Inventory. There is no billing, because the delivery is free of charge."]
+  ], tcodes: [], config: [] },
+  { title: "7. Subcontracting + STO Scenario", desc: "Combining subcontracting with stock transport orders (STO): components are stored in one plant, the vendor is served from another, and finished goods may travel back by STO.", qa: [
+    ["Scenario", "Why combine subcontracting with an STO?", "The components are held in a central plant (Plant A), but the subcontracting PO and the vendor relationship belong to a different plant (Plant B), or the finished goods must end up in a third plant. The STO moves the stock between plants so the subcontracting process can run in the right plant. Example: raw material sits in the central warehouse, a regional plant places the subcontract PO, and the finished goods return to the central warehouse."],
+    ["Scenario", "Process flow (components via STO)", "1. Plant B creates the subcontracting PO (item category L) to the vendor (ME21N). The BOM shows the components needed.\n2. Components are short in Plant B, so create an STO (PO type UB) from Plant A to Plant B for those components (ME21N, supplying plant A).\n3. Deliver and issue from Plant A (VL10B, then post goods issue). Stock is in transit (movement 351).\n4. Receive the components in Plant B (101 against the STO, or 351 and 101 as configured).\n5. Provide the components to the subcontractor from Plant B: movement 541 (ME2O or MIGO). They move to vendor stock (special stock O).\n6. Receive the finished goods in Plant B (101), which also consumes the components (543).\n7. Post the invoice for the processing charge (MIRO).\n8. Optional: send the finished goods to Plant A by a second STO (UB), issue (351), and receive (101)."],
+    ["Scenario", "Process flow (finished goods via STO)", "Used when the finished goods are needed in another plant. After the goods receipt in the subcontracting plant, create an STO from that plant to the receiving plant for the finished product. Post goods issue (351, stock in transit), and the receiving plant posts the goods receipt (101). Without delivery, a simple 1-step plant transfer (301) can be used."],
+    ["Scenario", "Key SAP settings", "- The subcontract PO and the STO are separate documents (item category L vs U, document type NB vs UB).\n- The STO needs the supplying plant, a shipping point and delivery type NL (VL10B), a plant-to-plant condition record, and a valid route.\n- The subcontracting BOM must exist for the plant that receives the finished goods (the plant in the PO).\n- Special stock O is created only at the 541 movement, not at the STO.\n- For an inter-company STO, billing and the pricing procedure are required (intercompany billing IV)."],
+    ["Scenario", "Accounting impact", "- STO between plants of one company code: no P&L effect. Stock value moves between plants (Dr Inventory Plant B, Cr Inventory Plant A), via the stock in transit.\n- 541: no accounting entry (components stay in your valuation).\n- 101 with 543: finished goods are valued at the PO price plus consumed components. Dr Inventory finished goods, Cr Components consumption (GBB-VBO), and Cr GR/IR for the processing charge.\n- MIRO: Dr GR/IR, Cr Vendor."],
+    ["Scenario", "Common issues", "- Components are in the wrong plant at 541: the system gives a stock shortage. Check the STO status and stock in transit (MB5T).\n- The STO is delivered but the goods receipt is missing: the stock stays in transit and the components cannot be provided to the vendor.\n- BOM is missing for the plant: the PO cannot determine the components.\n- Difference between STO and subcontract quantity: correct with an extra STO or a return transfer.\nTools: MB5T (stock in transit), ME2O (subcontracting requirements), MBLB (stock at vendor), ME2N (PO status), MB51 (material documents)."],
+    ["Scenario", "Interview answer tip", "State the flow in order (subcontract PO, STO for components, goods issue, 351, goods receipt, 541, 101 and 543, MIRO), give the movement types, name the special stock (O), and mention that the STO has no P&L impact but the subcontract GR does."]
+  ], tcodes: [], config: [] },
+  { title: "8. Subcontracting with By-Products", desc: "A subcontract job that produces a main product and also one or more by-products (scrap, offcuts, residue) that come back to you.", qa: [
+    ["Concept", "What is a by-product in subcontracting?", "A secondary material that the vendor produces together with the main product, and {{that you own and take back (it must be received into your stock and valued, which adds a goods-receipt step to the normal subcontracting flow)}}. Examples: a foundry returns castings (main product) and metal scrap or turnings (by-product); a food processor returns oil (main) and cake (by-product). The by-product is part of your stock, so it must be received and valued."],
+    ["Concept", "By-product vs co-product vs scrap", "- By-product: secondary output with its own material master and usually a smaller value.\n- Co-product: an output of equal importance, with a share of the cost.\n- {{Scrap: waste with no stock value (written off, or sold as scrap).}}\n{{In the BOM, a by-product is entered as a component with a negative quantity.}}"],
+    ["Setup", "How to set it up in SAP", "1. Create the by-product material master (type ROH or HALB, with the Accounting and MRP views).\n2. In the subcontracting BOM (CS01, usage 1), add the by-product as an item with a negative quantity (for example -0.05 per unit of the main product). Mark it as a by-product per the BOM item settings.\n3. Create the subcontract PO (item category L) for the main product as usual.\n4. The PO then shows the by-product in the component list (ME23N, Components) with a negative quantity."],
+    ["Process", "Process flow", "1. Subcontract PO (ME21N, item category L).\n2. Provide the components to the vendor (541).\n3. The vendor produces the main product and the by-product.\n4. Goods receipt of the main product (101), which consumes the components (543).\n5. Goods receipt of the by-product against the PO (movement 545 in MIGO, with reference to the PO components). The by-product increases your stock; reversal is 546.\n6. Invoice for the processing charge (MIRO)."],
+    ["Process", "Movement types for subcontracting", "541 provide component to subcontractor; 542 reverse 541; 543 consumption of components at goods receipt; 544 reverse 543; 545 receipt of by-product; 546 reverse 545; 101 receipt of the main product."],
+    ["Accounting", "Accounting impact", "- 541: no entry.\n- 101 and 543: the main product is valued at the component cost plus the processing charge, less the value of the by-product (if credited).\n- 545: Dr Inventory (by-product), Cr the consumption or offsetting account (transaction key GBB). The value reduces the cost of the main product.\nThe by-product price comes from its own material master (standard price or MAP). Verify the exact transaction key and modifier in OBYC for your system."],
+    ["Accounting", "Valuation options", "- Value the by-product at a fixed price in its material master (usual choice).\n- Use a net-realisable value for scrap items.\n- If it has no value, leave the price at zero. The quantity is tracked, the cost stays with the main product."],
+    ["Issues", "Common issues", "- The by-product is not shown in the PO: the BOM item is not negative, or the BOM is not for the PO plant and usage.\n- 545 cannot be posted: the by-product item is not in the PO component list; update the PO or the BOM and re-explode.\n- Wrong stock value: check the price control and price of the by-product.\n- By-product is held at the vendor and not returned: the quantity stays in the plan, so post 545 only for what actually arrives.\nReports: ME2O (components and requirements), MBLB (stock at vendor), MB51 (material documents, filter on 545/546)."],
+    ["Issues", "Interview answer tip", "Say that the by-product is a negative-quantity item in the subcontracting BOM, it is received against the PO with movement 545 (reversal 546), it is added to your stock, and its value reduces the cost of the main product. Mention that the subcontracting flow remains 541, then 101 and 543, then MIRO."]
+  ], tcodes: [], config: [] },
+  { title: "9. Inbound Delivery Concept", desc: "The inbound delivery: an advance document for goods that a vendor (or supplying plant) is sending, used to plan and process the receipt in the warehouse.", qa: [
+    ["Concept", "What is an inbound delivery?", "A logistics document that tells the receiving plant what goods are coming, in what quantity and packing, and when. It is created against a PO (or an STO) before the goods arrive, usually from the vendor's advance shipping notification (ASN), or manually. It is the base document for warehouse tasks (WM or EWM) and for the goods receipt."],
+    ["Concept", "Why use an inbound delivery instead of posting GR directly against the PO?", "- Advance information: the warehouse plans the dock, labour and storage space before the truck arrives.\n- Packing data: handling units (HUs), batches and serial numbers can be captured in advance, so the receipt is fast and accurate.\n- Warehouse integration: the warehouse task (TO) is created from the delivery, with putaway strategies applied.\n- Control: receipt can be restricted to what the vendor confirmed.\n{{Process change: the PO item must carry a confirmation control key that requires an inbound delivery, otherwise the delivery cannot be created.}}"],
+    ["Concept", "Inbound delivery vs shipping notification", "A shipping notification (ASN) is the vendor's confirmation in the PO (stored as a confirmation in the PO history, EKES). The inbound delivery is the SAP delivery document (tables LIKP and LIPS) created from it or by hand. In many systems, the ASN (EDI message DESADV) creates the inbound delivery automatically."],
+    ["Concept", "Does an inbound delivery change stock?", "{{No. Creating an inbound delivery does not change stock or post anything to FI. Stock and accounting change only when the goods receipt is posted (101) against the delivery.}} The PO shows the delivery as a 'delivery' item in its history, and open quantity stays open until GR."],
+    ["Process", "Process flow", "1. The vendor sends the goods and an ASN (or you create the delivery manually).\n2. Create the inbound delivery with reference to the PO (VL31N, or automatically from the ASN IDoc).\n3. Check and change it (VL32N): add batches, HUs, storage location, and packing.\n4. Receive the goods and create the warehouse task (WM: LT0F or LT04; EWM: warehouse task from the inbound delivery).\n5. Post the goods receipt (VL32N, 'Post Goods Receipt' button, or MIGO with reference to the inbound delivery) with movement type 101.\n6. Confirm the putaway (LT12 or RF).\n7. Invoice verification (MIRO)."],
+    ["Process", "Key T-codes", "VL31N create inbound delivery; VL32N change and post GR; VL33N display; VL06I inbound delivery monitor; VL06O outbound monitor; VL10B / VL10C create deliveries for POs due; LT0F create TO for an inbound delivery (WM); MIGO goods receipt."],
+    ["Process", "Delivery type and item category", "Delivery type EL is the standard inbound delivery from a vendor. Item category ELN is its standard item. Delivery type NL is used for replenishment (outbound) deliveries on an STO. Settings are in SPRO under Logistics Execution, Shipping, Deliveries."],
+    ["Process", "Inbound delivery for an STO", "{{For an STO the process differs from a vendor PO: the supplying plant creates an outbound delivery (VL10B or VL01N) and posts goods issue; the receiving plant then receives against that delivery (an inbound delivery is created from it where your set-up uses one, for example with WM or EWM) and posts the goods receipt (101).}} While goods are on the way the quantity is stock in transit (movement 351 at issue)."],
+    ["Warehouse", "Inbound delivery and WM", "The delivery's storage location must be WM-managed. Putaway strategies and the interim storage type (for example 902) determine the destination bin. The TO moves the stock from the GR area to the bin. {{With WM, post the goods receipt first, then create the TO, or create the TO before GR if your process is warehouse-led.}}"],
+    ["Warehouse", "Inbound delivery and EWM (S/4HANA)", "In EWM the inbound delivery is replicated from ERP and processed in EWM: unloading, checking, deconsolidation, GR posting, and putaway with warehouse tasks. The goods receipt posted in EWM updates the ERP stock. Yard management and RF are supported."],
+    ["Warehouse", "Handling units and labels", "Packing in the inbound delivery builds HUs (pallets, boxes) with SSCC numbers and labels. Scanning the label at receipt gives instant GR and putaway, with no manual keying."],
+    ["Accounting", "Accounting impact", "No FI posting at delivery creation. At GR, Dr Inventory (BSX), Cr GR/IR (WRX), same as a normal GR against a PO. The invoice later clears GR/IR."],
+    ["Issues", "Common issues", "- Inbound delivery cannot be created: the PO is missing a confirmation control key, the PO is blocked, or the item is already fully delivered.\n- Quantity higher than the PO: the over-delivery tolerance in the PO item blocks it.\n- GR cannot be posted: the delivery is not packed, the batch is missing, or the posting period is closed.\n- Delivery stays open: the GR was posted with MIGO against the PO instead of the delivery, so use the delivery to reconcile.\nReports: VL06I (open and completed deliveries), ME2N (PO history), MB51 (material documents)."],
+    ["Issues", "Interview answer tip", "Define it as an advance document for incoming goods, say it is created from an ASN or by VL31N against the PO, state that it needs the confirmation control key, that stock changes only at GR (101), and that the delivery drives the warehouse task and HUs."]
+  ], tcodes: [], config: [] },
+  { title: "10. Info Record and Scale Pricing", desc: "How the purchasing info record stores vendor prices, and how quantity scales (graduated pricing) change the PO price.", qa: [
+    ["Concept", "What is an info record?", "The purchasing info record links one vendor to one material (or material group) and holds the commercial terms: price conditions, delivery time, order unit, tolerances and vendor material number. The PO uses it to propose price and source automatically. Tables: EINA (general data) and EINE (purchasing org data)."],
+    ["Concept", "Info record categories", "Standard (normal stock buying), Subcontracting (S), Pipeline (P) and Consignment (K). {{The category you choose in ME11 decides how the PO item and goods receipt behave (for example K gives non-valuated consignment stock, S enables the subcontracting component logic).}}"],
+    ["Concept", "What are scales (scale pricing)?", "A scale gives a different price depending on the order quantity or value. The more you buy, the lower the unit price. Example: 1-99 pieces at 100, 100-499 at 95, 500 or more at 90. Scales are maintained in the price condition of the info record (or contract), not in the material master."],
+    ["Concept", "Scale basis and types", "Scale basis: quantity (most common), value, weight, volume or points. Scale type: From-scale (the price applies from that quantity upwards) or To-scale (the price applies up to that quantity). {{In purchasing, the usual setting is the From-scale on quantity, and the scale unit of measure must be set.}}"],
+    ["Setup", "How to maintain a scale in an info record", "1. ME11 (create) or ME12 (change): enter vendor, material, purchasing organization, plant (optional) and category.\n2. Enter general data (order unit, vendor material number), then the purchasing org data (planned delivery time, tolerances, net price).\n3. Choose Conditions. Enter the validity period and price condition PB00 (gross price), or the condition type you use.\n4. Select the condition line and click Scales (the icon with the scale symbol). Enter quantity thresholds and the price for each.\n5. Save. The scale is now stored with the condition (tables KONH, KONP, KONM for the quantity scale)."],
+    ["Setup", "Condition types commonly used", "PB00 gross price; PBXX gross price (manual); RA01 percentage discount; RB00 absolute discount; FRB1 absolute freight; ZB00 custom. Each can have its own scale and validity."],
+    ["Setup", "Plant-specific vs purchasing-org info record", "A purchasing-org record applies to all plants unless a plant-specific record exists. {{The system reads the plant-specific record first, then the org-level record, so a plant record with a different scale overrides the org-level one.}}"],
+    ["Process", "How the scale is applied in the PO", "1. ME21N: material and vendor are entered, so the system finds the info record.\n2. The net price is determined from the condition with the scale that matches the PO item quantity.\n3. If the quantity changes, the price is recalculated (re-pricing).\n{{The scale is checked against the quantity of each PO item, not the PO total and not the cumulative quantity across POs.}}\n4. Check the result in the PO Conditions tab."],
+    ["Process", "Scale units of measure", "{{The scale quantity is in the scale unit, and the PO order unit is converted to it. If the units differ and no conversion exists, the scale is ignored or the PO gives an error. Maintain conversion factors in the material master (Additional data).}}"],
+    ["Process", "Scale with validity dates", "Each condition record has a validity period (valid from and valid to). The PO date decides which record applies. {{Leaving a gap between two records means no price is found for those dates.}} The info record can hold several consecutive records with different scales."],
+    ["Process", "Info record vs contract", "A contract (quantity or value) can carry its own scale prices and has priority over the info record when the PO references it. {{The info record price is used only when no contract or source list entry overrides it, or when the PO has no contract reference.}} Scales on the contract can use a target quantity that applies across several POs."],
+    ["Process", "Info record update from PO", "In the PO item, the Info update indicator creates or updates the info record price from the PO. {{The PO net price can replace the info record price and a scale is not carried over from the PO, so turn the indicator off for materials with scale pricing.}}"],
+    ["Issues", "Common issues", "- Wrong price in the PO: check the scale thresholds, From vs To-scale, the validity dates and the unit of measure.\n- No price found: the condition record has expired, or the info record is for another purchasing org or plant.\n- Scale ignored: the order unit and the price unit do not convert, or the scale was entered on the wrong condition type.\n- Different price for a quantity just under a threshold: scale boundaries are exact, so 99 uses the lower scale and 100 the next one.\nReports: ME1M (info records per material), ME1L (per vendor), ME1P (purchase order price history), ME1E (quotation price history)."],
+    ["Issues", "Tables and key transactions", "EINA, EINE (info record), A017 (condition access: vendor, material, plant), KONH (condition header), KONP (condition item), KONM (quantity scale), KONW (value scale). T-codes: ME11, ME12, ME13, ME15 (flag for deletion), ME1M, ME1L, ME1P."],
+    ["Issues", "Interview answer tip", "Say that scales live in the condition of the info record (or contract), explain From vs To-scale on a quantity basis, mention that the PO picks the price by item quantity and validity date, and name the checks for a wrong price: scale, validity, unit of measure, and contract priority."]
+  ], tcodes: [], config: [] },
+  { title: "11. Auto PR Creation and Automatic PR to PO Conversion", desc: "How purchase requisitions are created automatically (MRP and other triggers) and how they are turned into purchase orders without manual work.", qa: [
+    ["Concept", "What is automatic PR creation?", "The system creates purchase requisitions on its own when it detects a need, so the buyer does not type them. The main trigger is MRP (material requirements planning). Other triggers: a production or maintenance order with an externally procured item, a sales order with a third-party item, a project (PS) activity, or an interface such as BAPI_PR_CREATE."],
+    ["Concept", "What is automatic PR to PO conversion?", "Purchase orders are created from PRs in bulk by a program (ME59N), without a buyer opening each PR. The system picks the vendor, price and terms from the source of supply that is already assigned. {{It only works for PRs that have a fixed source of supply, and only for vendors and materials that are flagged to allow automatic POs.}}"],
+    ["Concept", "End-to-end flow", "Need (reorder point, demand) → MRP run (MD01 or MD02) → PR → release strategy (if any) → source assignment → ME59N creates PO → PO release → goods receipt → invoice."],
+    ["Auto PR", "How MRP creates PRs", "1. Set the MRP type in the MRP 1 view (PD for deterministic, VB for reorder point).\n2. Set the procurement type F (external) and the lot-size, safety stock, planned delivery time and MRP controller.\n3. Run MRP (MD01 total, MD02 single-level, MD03 single material), or schedule it as a background job.\n4. In the run parameters, set the Purchase requisitions creation indicator, for example 1 (create PRs in the opening period).\n5. MRP creates PRs (document type NB) for the shortage. Review them in MD04 (stock/requirements list) or ME5A."],
+    ["Auto PR", "MRP creation indicator and planning horizon", "{{The MRP run creates a PR directly only within the opening period (the planning time fence setting). Beyond it, it creates a planned order, which you convert later or let the next run convert.}} The settings are the Creation indicator in the MD01 screen and the opening period in the MRP group (OPPR)."],
+    ["Auto PR", "Source determination in MRP", "The PR gets a vendor automatically only if MRP can find one. {{Set the Source list indicator in the material master (plant data) and in the MRP run (source determination), and maintain the source list (ME01) or an info record or contract. MRP then writes the vendor, contract or info record into the PR.}} Without it, the PR has no vendor and the buyer must assign one (ME56)."],
+    ["Auto PR", "Other automatic PR triggers", "- Production orders: components procured externally.\n- Maintenance orders (PM): external services or non-stock parts (account assignment F).\n- Sales order with item category TAS (third-party): a PR is created with the customer's delivery address.\n- Subcontracting: the subcontract PR is created from MRP and the BOM.\n- Interfaces: BAPI_PR_CREATE, or an app (Fiori) for the shop floor."],
+    ["Auto PO", "Prerequisites for automatic PO (ME59N)", "{{All of the following must be true:\n- The PR has a fixed vendor, or a source of supply that can be determined (source list, info record or contract).\n- The vendor master has the Automatic PO allowed indicator set (purchasing org data).\n- The material master has the Automatic PO indicator set (purchasing view).\n- The PR is released, if a release strategy applies.\n- The PR is not blocked, and a price can be found.}}"],
+    ["Auto PO", "How to run it", "1. ME59N: select PRs by plant, purchasing group, material, document type or date.\n2. Choose the PO document type, the vendor and options (for example, create POs from PRs that are assigned and released).\n3. Run it in a test mode first, and check the log for errors.\n4. Execute it, or schedule it as a background job.\n5. POs are created and printed or sent to the vendor automatically. The PR items are marked as ordered (PO number appears in ME53N)."],
+    ["Auto PO", "Related manual and semi-automatic tools", "ME57 assign and process PRs (assign a source and create the PO in one screen); ME58 ordering of assigned PRs (create POs for PRs that already have a vendor); ME56 assign a source; ME59N the automatic version. ME58 and ME59N both create POs, but ME59N works in the background and applies the automatic-PO checks."],
+    ["Auto PO", "Grouping and splitting", "The program combines PR items for the same vendor, plant, purchasing group and currency into one PO. {{PR items with different delivery addresses, incoterms, or account assignment details may be split into separate POs.}}"],
+    ["Control", "Release strategy impact", "If the PR requires approval, the automatic PO runs only after release. If the PO also needs approval (by value), it stays blocked until released, so a human step may remain even when the PO itself is automatic."],
+    ["Control", "Controls and risks", "- Wrong vendor on a PR leads to a wrong PO. Keep source lists and info records clean.\n- Price errors: automatic POs use info record or contract prices without review.\n- Duplicate POs: avoid running the program twice for the same selection, and use the PR item's status.\n- Over-ordering: check the lot size and safety stock.\nUse value limits (release strategy) and exception reports to keep control."],
+    ["Issues", "Common issues", "- No PR is created: the MRP type is ND, the MRP indicator is missing, the material is not in the planning file, or the run is outside the opening period.\n- PR has no vendor: no source list, info record or contract.\n- ME59N skips a PR: the Automatic PO indicator is not set on the material or the vendor, the PR is not released, or no price is found.\n- Several POs instead of one: items differ in vendor, plant or purchasing group.\nTools: MD04 (planning results), ME5A (PR list), ME2N (PO list), ME59N log, SLG1 (application log)."],
+    ["Issues", "Interview answer tip", "Explain that MRP creates PRs within the opening period, source determination fills the vendor, and ME59N converts them in bulk only for vendors and materials with the automatic-PO indicator. State the prerequisites (source, indicators, release) and name the checks if a PR is skipped."]
+  ], tcodes: [], config: [] },
+  { title: "12. MRP (Material Requirements Planning)", desc: "How MRP decides what to buy or make, how much and when: inputs, MRP types, lot sizes, the planning run and how to read the results.", qa: [
+    ["Concept", "What is MRP?", "MRP is the planning function that compares demand with available stock and planned receipts, then proposes procurement (PRs or schedule lines) or production (planned orders) to cover any shortage on time. It answers three questions: what is needed, how much, and by when."],
+    ["Concept", "Inputs and outputs", "Inputs: sales orders, forecast, planned independent requirements (PIR), dependent requirements from the BOM, reservations, current stock, open POs, PRs, planned orders and production orders, plus master data (lead times, lot size, safety stock). Outputs: planned orders (in-house), purchase requisitions or schedule lines (external), and exception messages."],
+    ["Concept", "Net requirement calculation", "Available quantity = plant stock + scheduled receipts - requirements - safety stock. {{If the result is negative on a date, MRP creates a procurement proposal for that shortage, sized by the lot-size rule and dated back by the lead time.}}"],
+    ["Concept", "Planning levels", "MRP is multi-level for BOMs: the finished product's planned order creates dependent requirements for its components, which MRP then plans in turn (low-level code logic). Reorder-point planning is single-level and does not explode BOMs."],
+    ["Master data", "MRP types", "PD: MRP (deterministic, demand-driven). VB: manual reorder-point planning. VM: automatic reorder-point planning (the system recalculates the reorder point from a forecast). VV: forecast-based planning. V1/V2: reorder-point with external requirements. ND: no planning. {{ND materials are skipped by the planning run, which is a common cause of 'material not planned'.}}"],
+    ["Master data", "MRP views", "MRP 1: MRP type, MRP controller, lot size, reorder point.\nMRP 2: procurement type (E in-house, F external, X both), planned delivery time, GR processing time, safety stock, scheduling margin key.\nMRP 3: strategy group, availability check, consumption mode, planning time fence.\nMRP 4: BOM selection, individual or collective requirements, storage location MRP."],
+    ["Master data", "Procurement type and special procurement", "Procurement type decides in-house vs external. Special procurement key adds a variant: stock transfer (plant to plant), subcontracting, phantom assembly, consignment. {{Changing it sends the proposal to a different document: a PR for an external vendor, a planned order for production, or an STO requirement for transfers.}}"],
+    ["Master data", "Lot-size procedures", "EX lot-for-lot (order exactly what is short). FX fixed lot size. HB replenish to maximum stock. TB, WB and MB daily, weekly and monthly lots. Rounding value and minimum and maximum lot size refine any of them."],
+    ["Master data", "Safety stock and reorder point", "Safety stock is a buffer that MRP tries never to use. Reorder point triggers a proposal when stock falls to that level (VB and VM types). {{Safety stock is subtracted from available stock, so a lower stock level than safety stock shows as a shortage and creates a proposal.}}"],
+    ["Run", "Planning run transactions", "MD01 total planning (whole plant), MD02 multi-level single-item, MD03 single-item single-level, MD01N (MRP Live on S/4HANA), MD04 stock/requirements list (current view), MD05 MRP list (as of the last run), MD06 collective MRP list, MD07 collective stock/requirements list."],
+    ["Run", "Processing keys", "NEUPL: regenerative planning (all materials, slow, used for the first time or after big changes). NETCH: net change planning (only materials with changes since the last run). NETPL: net change in the planning horizon (only changes within the horizon)."],
+    ["Run", "Planning file entry", "{{Net change planning runs only for materials with an entry in the planning file. The entry is created automatically by a change (new stock, order, change in master data) or manually with MD20.}} If the material has no entry, it is not planned in a NETCH run."],
+    ["Run", "Creation indicators and time fence", "Creation indicators set whether the run creates PRs, schedule lines or MRP lists. The planning time fence (MRP 3) freezes changes inside it, so the run does not create or move orders. {{The opening period decides whether a procurement proposal becomes a PR directly or a planned order that you convert later.}}"],
+    ["Run", "Scheduling in MRP", "Planned orders are dated backwards from the requirement date: in-house uses lead-time scheduling (routing) or the in-house production time; external uses planned delivery time + GR processing time + purchasing processing time."],
+    ["Results", "Reading MD04", "Shows stock, scheduled receipts (blue/green lines) and requirements by date, with the projected available quantity. Exception messages: 10 reschedule in, 15 reschedule out, 20 cancel the process. Use it to decide: convert a planned order, release a PR, or change an order date."],
+    ["Results", "Converting planned orders", "- Planned order to production order: MD04 or CO40 / CO41 (collective).\n- Planned order to PR: MD14 (individual or collective).\n- PR to PO: ME21N, ME58 or ME59N for automatic POs.\n{{A firmed planned order is not changed by MRP, so use firming to protect orders you do not want rescheduled.}}"],
+    ["Results", "Firming and fixing", "A firmed planned order or fixed PR is not changed by the next run. {{A fixed order inside the time fence stays untouched, but an order outside is recalculated and may be deleted and recreated.}}"],
+    ["S/4HANA", "MRP Live (MD01N)", "On S/4HANA, MRP runs in the HANA database and is much faster. It considers only materials that changed, skips the planning file, and can plan large volumes in parallel. Settings such as MRP type, lot size and procurement type are the same as in ECC."],
+    ["Issues", "Common issues", "- Material not planned: MRP type ND, no MRP view for the plant, deletion flag, not in the planning file, or outside the planning horizon.\n- Too many proposals: lot size EX with high demand, safety stock too high, or duplicate requirements.\n- Wrong date: lead time not maintained (planned delivery time, GR time, or routing).\n- No PR from MRP: creation indicator not set, the order is beyond the opening period, or the procurement type is E.\n- Orders keep moving: they are not firmed and the time fence is not set.\nTools: MD04, MD05, MD06, MD21 (planning of a single material for a simulation), MD20 (create planning file entry), MD21 (display planning file entries), MM03 (check the MRP views)."],
+    ["Issues", "Interview answer tip", "Define MRP by its inputs and outputs, state the net-requirements formula, name the key master data (MRP type, procurement type, lot size, lead time, safety stock), explain the processing keys (NEUPL, NETCH, NETPL), and describe how you act on the results in MD04 (convert, reschedule, cancel)."]
+  ], tcodes: [], config: [] },
+  { title: "13. Batch Management", desc: "Tracking a material in separate batches: what a batch is, how to activate it, shelf life, batch determination and the effect on the main processes.", qa: [
+    ["Concept", "What is a batch?", "A batch is a subset of a material that was produced or received together and has the same characteristics (production date, vendor lot, quality, expiry). Each batch has its own number, stock and attributes, so it can be traced, picked and recalled separately. Typical users: pharma, food, chemicals, electronics, steel."],
+    ["Concept", "Why use batch management?", "- Traceability for recalls and audits (forward and backward).\n- Shelf-life control and FEFO picking.\n- Quality: inspection results and status per batch.\n- Different attributes or prices for the same material (for example grade, colour, or vendor lot)."],
+    ["Concept", "Batch number and batch master", "The batch number is unique per material (and per plant, or across plants, depending on batch level). Details such as production date, SLED and classification values are stored in the batch master (MSC1N create, MSC2N change, MSC3N display)."],
+    ["Setup", "How to activate batch management", "1. In the material master (MM02), tick the Batch management indicator in the Plant data / Purchasing view.\n2. Set the batch level (plant or material), the number assignment (internal or external), and the batch status management if needed.\n3. Maintain batch classification (class type 023): characteristics in CT04, class in CL02. Assign the class to the material.\n4. For shelf life, maintain the Shelf life data (minimum remaining shelf life, total shelf life, period indicator) in the Plant data / Storage 1 view.\n{{Once stock exists for the material, you cannot simply switch the indicator off, so first clear the stock or migrate it.}}"],
+    ["Setup", "Batch level", "Plant level (default): the same batch number can exist in several plants with different data. Material level (client-wide): one batch number has the same data in all plants. {{The batch level is a global setting in customizing (OMCT), and should be decided before go-live, because changing it later needs a data migration.}}"],
+    ["Setup", "Batch number assignment", "Internal: the system assigns the number automatically (number range, for example in OMAD or for the batch class). External: the user enters the number, for example the vendor's lot number or a production label. Internal numbers can be created at goods receipt or at order release."],
+    ["Setup", "Batch status management", "Batches can be unrestricted or restricted. {{A restricted batch cannot be used for normal movements, so it is excluded from picking and issues until it is released.}} Used with QM to block a batch until inspection is complete."],
+    ["Shelf life", "Shelf life and SLED", "The SLED (shelf life expiration date) is stored in the batch. It is either entered at goods receipt or calculated from the production date plus the total shelf life. {{Goods issues and deliveries check the minimum remaining shelf life, so an expired or close-to-expiry batch is rejected or flagged.}}"],
+    ["Shelf life", "Minimum remaining shelf life vs total shelf life", "Minimum remaining shelf life (material master): the stock must have at least this many days left at goods receipt or issue. Total shelf life: the full shelf life of the material from production, used to calculate the SLED. Customers can have their own required remaining shelf life, which the delivery checks."],
+    ["Determination", "What is batch determination?", "The system proposes which batch to pick or consume, using search strategies and rules: for example oldest batch first (FIFO), earliest expiry first (FEFO), or a batch with specific characteristics such as grade or origin."],
+    ["Determination", "How batch determination is configured", "Condition technique: condition tables, access sequence, strategy type, search procedure, and sort rules. Strategy records are created per area: sales (VCH1), production (COB1), inventory management and purchasing (MBC1). {{Batch determination in deliveries and production orders needs a strategy type assigned to the movement or order type, otherwise the system will not propose a batch.}}"],
+    ["Determination", "Batch determination in WM", "WM removal strategies pick by quant: H (FEFO) uses the SLED, and F (FIFO) uses the goods receipt date. For WM, the batch-managed quants must hold the batch number so the system finds the right batch."],
+    ["Process", "Procurement and goods receipt", "At goods receipt (MIGO, 101) for a batch-managed material, the batch is mandatory. Enter the batch number (external) or let the system create it (internal), and add the vendor batch and SLED if needed. {{Posting is rejected if the batch is missing or duplicated at the batch level.}}"],
+    ["Process", "Goods issue and production", "At goods issue (201, 261), the batch is entered or proposed by determination. In a production order, components are issued from batches, and the finished product is received in a new batch (101), which creates the where-used link between component and product batches."],
+    ["Process", "Sales and delivery", "In the delivery (VL01N or VL02N) the batch is determined or entered by picking. The delivery shows the batch on the picking list and the delivery note, and PGI posts the issue for that batch (601)."],
+    ["Process", "Batch transfers and change", "Movement type 309 changes a material or batch to another material or batch. Types 311 and 301 can transfer a specific batch between locations or plants. {{The batch stays with the stock when it moves, except when you post 309 or split the stock into new batches.}}"],
+    ["Process", "Stock and valuation", "MMBE and MB52 show stock per batch. Valuation is at material and plant level unless split valuation uses the batch as the valuation type, in which case each batch has its own price and account."],
+    ["Reports", "Traceability and reporting", "MB56 batch where-used list (forward and backward trace). BMBC batch information cockpit (search batches by characteristic, stock and status). MSC3N display batch. MB52 stock by batch. MB5M list of batches with expiring shelf life. MCH1 and MCHA are the batch tables (client level and plant level)."],
+    ["Issues", "Common issues", "- GR error 'Batch is missing': the material is batch managed and no batch was entered.\n- Batch not proposed in the delivery: the batch determination strategy or condition record is missing.\n- Batch expired or restricted: check the SLED and the batch status.\n- Same batch with different data in different plants: the batch level is plant level.\n- Stock mismatch per batch: check IM against WM by batch (LX23) and unconfirmed TOs.\n- Cannot switch the indicator off: there is stock or open documents.\nTools: MSC3N, MB56, BMBC, MMBE, CT04, CL02, SLG1."],
+    ["Issues", "Interview answer tip", "Define the batch and why it is used (traceability, shelf life, quality). Name the activation steps (indicator, batch level, classification), state that the batch is mandatory at GR and issue, explain batch determination with FEFO, and finish with where-used traceability (MB56)."]
+  ], tcodes: [], config: [] },
+  { title: "14. Serial Number Management", desc: "Tracking individual units of a material with a unique serial number: set-up, the serial number profile, how serial numbers are captured in each process, and how they are traced.", qa: [
+    ["Concept", "What is a serial number?", "A serial number is a unique identifier for one single unit of a material (one laptop, one motor, one meter). The same material can have thousands of serial numbers, each with its own history, location and status. Typical users: electronics, machinery, automotive, medical devices, and service businesses with warranty."],
+    ["Concept", "Serial number vs batch", "A batch groups many identical units (a lot) under one number. A serial number identifies one unit only, so quantity per serial number is always 1. {{A material can be both batch managed and serialized: the batch groups the production lot, and each unit inside carries its own serial number.}}"],
+    ["Concept", "Why use serial numbers?", "- Full unit-level traceability (where is it, who bought it).\n- Warranty and service history per unit.\n- Returns and recalls for specific units.\n- Asset-like control for high-value goods.\n- Link to equipment master and maintenance (PM, customer service)."],
+    ["Setup", "How to activate serial number management", "1. Create a serial number profile in customizing (OIS2) and define the serial number usage for each business transaction.\n2. Assign the profile in the material master (MM02), Plant data / Storage 2 view, field Serial number profile.\n3. Choose the number assignment: internal (automatic, from a number range) or external (entered or scanned).\n4. Decide whether an equipment master record is created for each serial number (Equipment required).\n{{A profile can be assigned only when there is no stock or open document for the material, so plan it before go-live or run a migration.}}"],
+    ["Setup", "Serial number profile and business transactions", "The profile controls, per business transaction, whether serial numbers are not used, optional, or mandatory (and whether they are assigned automatically). Common transactions: SDAU (sales order), SDLS (delivery), MMSL (goods movements in inventory management), PPAU (production order), PPCO (production confirmation). {{Mandatory means the movement cannot be posted until the number of serial numbers equals the quantity.}}"],
+    ["Setup", "Serialization attributes", "- Stock check: the serial number must be in stock (status) to be issued, which prevents issuing a unit you do not have.\n- Equipment required: a serial number master record is also an equipment master (needed for PM and warranty).\n- Automatic serial number assignment: the system generates numbers for you.\n{{Different settings per transaction mean that a unit can be issued without a check in one process and blocked in another.}}"],
+    ["Process", "Goods receipt", "At goods receipt (MIGO, 101), choose Serial numbers and enter or scan one number per unit. {{The count must equal the received quantity; a GR of 5 units needs 5 numbers, and each number must be unique for the material.}} The serial numbers get a status such as established in stock and the master records are created."],
+    ["Process", "Goods issue and production", "At goods issue (201, 261) and production confirmation, the units are selected from the available serial numbers (with stock check on, only in-stock numbers can be chosen). For finished goods, the serial number is assigned at the production order confirmation or goods receipt."],
+    ["Process", "Sales, delivery and returns", "In a delivery (VL02N, Extras then Serial numbers) the serial numbers are assigned before PGI. {{On a customer return the same serial numbers are re-entered, and the history shows the unit going out and coming back.}} The serial number record links to the customer, delivery and sales order."],
+    ["Process", "Stock transfers", "In plant or storage location transfers (301, 311) the serial number moves with the stock, if the profile requires serial numbers for the goods movement (MMSL). In STOs, serial numbers can be captured at goods issue and receipt."],
+    ["Process", "Warranty and service", "A serial number or equipment master can carry warranty data (start date, end date, counter). Service notifications and orders refer to the serial number, so repairs and spare parts consumed are in its history."],
+    ["Master data", "Serial number master record", "Created with IQ01 (or automatically from a movement) and changed with IQ02. It holds the serial number, material, status, location, customer, and linked equipment (IE03). Tables: SER01 to SER09 (serial number document links), OBJK (serial number objects), EQUI (equipment)."],
+    ["Master data", "Serial number status", "Each serial number carries a status (for example established, in stock, delivered) that updates with every movement. The stock check relies on it. {{If a movement is reversed, the serial number status is reset, so reverse the document, not the number.}}"],
+    ["Reports", "Traceability and reporting", "IQ03 display serial number (history of movements and documents). IQ09 serial number stock overview. IQ08 list of serial numbers. MMBE shows quantity, while the serial list shows the units. The document flow of the delivery or goods receipt shows the numbers used."],
+    ["Issues", "Common issues", "- 'Serial numbers missing' at posting: the number of numbers entered is less than the quantity.\n- 'Serial number already exists': the number is not unique for the material (duplicate scan).\n- 'Serial number not in stock': the stock check is on and the number's status is wrong; correct the receipt or reverse the earlier issue.\n- Cannot assign the profile: stock or open documents exist.\n- Serial numbers lost on reversal: check the status and re-enter at the right step.\n- Heavy data entry: use scanning, upload, or automatic numbering for high volumes."],
+    ["Issues", "Interview answer tip", "Define a serial number as one unique unit, contrast it with a batch, name the set-up (profile in OIS2 assigned in the material master with usage per business transaction), explain that one number is needed per unit at GR, delivery and issue, and mention the stock check and equipment master link."]
+  ], tcodes: [], config: [] }
+] };
 DATA.JP = { name: "JP", sub: "Japanese Learning", scenarios: [
   { title: "1. Add Words", jp: "add", desc: "" },
   { title: "2. Review Queue (Flashcards)", jp: "review", desc: "" },
@@ -2964,6 +3617,139 @@ function startVisual(title, showAcc) {
 }
 
 
+const orgBox = (x, y, w, t, sub) => `<rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="#1b3550" stroke="#5aadf5" stroke-width="1.5"/><text x="${x + w / 2}" y="${y + (sub ? 20 : 28)}" text-anchor="middle" fill="#e4eaf1" font-size="15" font-weight="600">${t}</text>${sub ? `<text x="${x + w / 2}" y="${y + 37}" text-anchor="middle" fill="#8fa0b3" font-size="11">${sub}</text>` : ""}`;
+const orgArrow = (d, lx, ly, label, dash) => `<path d="${d}" fill="none" stroke="#8fa0b3" stroke-width="1.8"${dash ? ' stroke-dasharray="6 4"' : ""} marker-end="url(#orgAr)"/>${label ? `<text x="${lx}" y="${ly}" fill="#8fa0b3" font-size="11">${label}</text>` : ""}`;
+const orgSvg = (w, h, body, max) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:${max || w}px;display:block;margin:0 auto" font-family="Segoe UI,Arial,sans-serif"><defs><marker id="orgAr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8fa0b3"/></marker></defs>${body}</svg>`;
+const orgPanel = (title, note, svg) => `<div style="background:#0f1720;border:1px solid var(--line);border-radius:10px;padding:12px"><div style="font-weight:600;margin-bottom:4px">${title}</div><div style="color:var(--muted);font-size:12.5px;margin-bottom:8px;line-height:1.4">${note}</div>${svg}</div>`;
+const DIAGRAMS = {
+  "MM Organizational Structure (Top-Down)": `
+    ${orgSvg(560, 380, `
+      ${orgBox(40, 20, 170, "Company code", "legal entity (FI)")}
+      ${orgBox(340, 110, 170, "Purchasing org", "P org")}
+      ${orgBox(40, 190, 170, "Plant", "valuation level")}
+      ${orgBox(40, 300, 170, "Storage location", "stock is kept here")}
+      ${orgBox(340, 300, 170, "Purchasing group", "buyer / group of buyers")}
+      ${orgArrow("M125 66 V190", 135, 135, "1 : n")}
+      ${orgArrow("M210 43 H425 V110", 300, 36, "assigned")}
+      ${orgArrow("M425 156 V213 H210", 300, 207, "assigned to plant")}
+      ${orgArrow("M125 236 V300", 135, 272, "1 : n")}
+      ${orgArrow("M480 156 V300", 488, 235, "no assignment", true)}`, 560)}
+    <h4 style="margin:18px 0 8px">Types of purchasing organization assignment</h4>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px">
+      ${orgPanel("1. Plant-specific P org", "Assigned to a company code AND to a plant. It buys only for that plant.", orgSvg(320, 250, `
+        ${orgBox(20, 10, 130, "Company code")}
+        ${orgBox(170, 95, 130, "Purchasing org")}
+        ${orgBox(20, 185, 130, "Plant")}
+        ${orgArrow("M150 33 H235 V95", 190, 28, "assigned")}
+        ${orgArrow("M235 141 V208 H150", 180, 225, "assigned")}
+        ${orgArrow("M85 56 V185", 92, 125, "1 : n")}`, 320))}
+      ${orgPanel("2. Company-code level P org (cross-plant)", "Assigned to a company code only, not to a plant. It buys for all plants of that company code.", orgSvg(320, 250, `
+        ${orgBox(95, 10, 130, "Company code")}
+        ${orgBox(95, 95, 130, "Purchasing org")}
+        ${orgBox(20, 190, 110, "Plant 1")}
+        ${orgBox(190, 190, 110, "Plant 2")}
+        ${orgArrow("M160 56 V95", 168, 80, "assigned")}
+        ${orgArrow("M160 141 V165 H75 V190", 90, 160, "")}
+        ${orgArrow("M160 165 H245 V190", 200, 160, "")}
+        <text x="160" y="240" text-anchor="middle" fill="#8fa0b3" font-size="11">no plant assignment needed</text>`, 320))}
+      ${orgPanel("3. Cross-company-code P org", "Not assigned to any company code, but assigned to plants of several company codes. The plant decides the company code of the PO.", orgSvg(320, 250, `
+        ${orgBox(20, 10, 130, "Company code A")}
+        ${orgBox(170, 10, 130, "Company code B")}
+        ${orgBox(20, 100, 130, "Plant A")}
+        ${orgBox(170, 100, 130, "Plant B")}
+        ${orgBox(95, 190, 130, "Purchasing org")}
+        ${orgArrow("M85 56 V100", 92, 82, "")}
+        ${orgArrow("M235 56 V100", 242, 82, "")}
+        ${orgArrow("M120 190 V170 H85 V146", 20, 175, "assigned")}
+        ${orgArrow("M200 190 V170 H235 V146", 242, 175, "assigned")}`, 320))}
+      ${orgPanel("4. Reference P org", "A P org that holds the conditions and contracts. Other P orgs are linked to it and can use them.", orgSvg(320, 250, `
+        ${orgBox(95, 10, 130, "Reference P org")}
+        ${orgBox(20, 130, 130, "P org 1")}
+        ${orgBox(170, 130, 130, "P org 2")}
+        ${orgArrow("M85 130 V100 H130 V56", 20, 100, "")}
+        ${orgArrow("M235 130 V100 H190 V56", 240, 100, "")}
+        <text x="160" y="205" text-anchor="middle" fill="#8fa0b3" font-size="11">P org 1 and P org 2 use the conditions</text>
+        <text x="160" y="221" text-anchor="middle" fill="#8fa0b3" font-size="11">of the reference P org</text>`, 320))}
+    </div>`
+};
+{
+  const lv = (y, t, sub, tag, note) => orgBox(40, y, 170, t, sub) + `<text x="20" y="${y + 28}" text-anchor="end" fill="${tag === "IM" ? "#f0b24a" : "#2f9e68"}" font-size="11" font-weight="600">${tag}</text>` + (note ? `<text x="226" y="${y + 28}" fill="#8fa0b3" font-size="12">${note}</text>` : "");
+  DIAGRAMS["WM Organizational Structure"] = `
+    ${orgSvg(560, 560, `
+      ${lv(10, "Plant", "valuation level", "IM", "IM unit: quantity and value")}
+      ${lv(90, "Storage location", "stock is kept here", "IM", "IM unit; becomes WM-managed in OX09")}
+      ${lv(170, "Warehouse number", "top WM level", "WM", "assigned to plant + storage location (OX09)")}
+      ${lv(250, "Storage type", "area, for example 001, 002, 902", "WM", "putaway and removal strategies")}
+      ${lv(330, "Storage section", "group of bins", "WM", "for example fast and slow movers")}
+      ${lv(410, "Storage bin", "address of the stock", "WM", "bin type, section, maximum weight")}
+      ${lv(490, "Quant", "material + batch + stock type", "WM", "created by TO confirmation")}
+      ${orgArrow("M125 56 V90", 133, 78, "")}
+      ${orgArrow("M125 136 V170", 133, 158, "assigned")}
+      ${orgArrow("M125 216 V250", 133, 238, "1 : n")}
+      ${orgArrow("M125 296 V330", 133, 318, "1 : n")}
+      ${orgArrow("M125 376 V410", 133, 398, "1 : n")}
+      ${orgArrow("M125 456 V490", 133, 478, "1 : n")}`, 560)}
+    <h4 style="margin:18px 0 8px">Assignment rules</h4>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px">
+      ${orgPanel("One warehouse number, several storage locations", "A warehouse number can cover several storage locations (and plants).", orgSvg(320, 230, `
+        ${orgBox(95, 10, 130, "Warehouse no.")}
+        ${orgBox(20, 130, 130, "Plant 1 / SLoc A")}
+        ${orgBox(170, 130, 130, "Plant 1 / SLoc B")}
+        ${orgArrow("M85 130 V100 H130 V56", 20, 100, "")}
+        ${orgArrow("M235 130 V100 H190 V56", 240, 100, "")}
+        <text x="160" y="205" text-anchor="middle" fill="#8fa0b3" font-size="11">1 warehouse number : n storage locations</text>`, 320))}
+      ${orgPanel("One storage location, one warehouse number", "A storage location belongs to one warehouse number only.", orgSvg(320, 230, `
+        ${orgBox(95, 10, 130, "Storage location")}
+        ${orgBox(95, 130, 130, "Warehouse no.")}
+        ${orgArrow("M160 56 V130", 168, 98, "assigned (OX09)")}
+        <text x="160" y="205" text-anchor="middle" fill="#8fa0b3" font-size="11">1 storage location : 1 warehouse number</text>`, 320))}
+    </div>`;
+}
+{
+  const flowRow = (items, y, w) => items.map((t, i) => orgBox(10 + i * (w + 10), y, w, t)).join("");
+  DIAGRAMS["Types of Inbound Processes in WM"] = orgSvg(560, 300, `
+    ${flowRow(["PO", "Inbound delivery", "Production", "Customer return"], 10, 125)}
+    ${orgBox(160, 110, 240, "GR interim area (902)", "IM posts the GR")}
+    ${orgBox(160, 190, 240, "TR / TO", "putaway strategy picks the bin")}
+    ${orgBox(160, 270, 240, "Storage bin (quant)", "after TO confirmation")}
+    ${orgArrow("M72 56 V83 H190 V110", 0, 0, "")}${orgArrow("M207 56 V110", 0, 0, "")}${orgArrow("M342 56 V110", 0, 0, "")}${orgArrow("M477 56 V83 H370 V110", 0, 0, "")}
+    ${orgArrow("M280 156 V190", 288, 177, "")}${orgArrow("M280 236 V270", 288, 257, "LT04 / LT12")}`, 560).replace('viewBox="0 0 560 300"', 'viewBox="0 0 560 330"');
+  DIAGRAMS["Types of Outbound Processes in WM"] = orgSvg(560, 330, `
+    ${orgBox(160, 10, 240, "Storage bin (quant)", "stock in the bin")}
+    ${orgBox(160, 90, 240, "TR / TO", "removal strategy picks the bin")}
+    ${orgBox(160, 170, 240, "GI interim area (916)", "stock is staged")}
+    ${flowRow(["Sales delivery", "Production", "Cost center", "STO / return"], 260, 125)}
+    ${orgArrow("M280 56 V90", 288, 77, "")}${orgArrow("M280 136 V170", 288, 157, "LT03 / LT12")}
+    ${orgArrow("M190 216 V238 H72 V260", 0, 0, "")}${orgArrow("M207 216 V260", 0, 0, "")}${orgArrow("M342 216 V260", 0, 0, "")}${orgArrow("M370 216 V238 H477 V260", 0, 0, "")}`, 560).replace('viewBox="0 0 560 330"', 'viewBox="0 0 560 320"');
+}
+function diagramCard(title) { return DIAGRAMS[title] ? `<div class="card"><h3>Structure diagram</h3>${DIAGRAMS[title]}</div>` : ""; }
+function addIndex() {
+  const tag = detail.querySelector(".tag");
+  if (!tag) return;
+  const sections = [...detail.querySelectorAll(".card h3")].map(h => [h.textContent.trim(), h.closest(".card")]).filter(x => x[0]);
+  const topics = [];
+  detail.querySelectorAll("table tr td:nth-child(2)").forEach(td => {
+    const m = td.textContent.match(/^\[([^\]]+)\]\s/);
+    if (m && !topics.some(t => t[0] === m[1])) topics.push([m[1], td.parentElement]);
+  });
+  if (sections.length < 2 && !topics.length) return;
+  const targets = [];
+  const chip = (label, el) => { targets.push(el); return `<button type="button" data-j="${targets.length - 1}">${esc(label)}</button>`; };
+  const card = document.createElement("div");
+  card.className = "card idx";
+  card.innerHTML = `<div class="row"><span class="lbl">Index</span>${sections.map(s => chip(s[0], s[1])).join("")}</div>` +
+    (topics.length ? `<div class="row"><span class="lbl">Topics</span>${topics.map(t => chip(t[0], t[1])).join("")}</div>` : "");
+  card.addEventListener("click", e => {
+    const b = e.target.closest("button[data-j]");
+    if (!b) return;
+    const el = targets[+b.dataset.j];
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("jump-flash");
+    setTimeout(() => el.classList.remove("jump-flash"), 1400);
+  });
+  tag.insertAdjacentElement("afterend", card);
+}
+
 function showScenario(key, i, btn) {
   list.querySelectorAll("button").forEach(x => x.classList.remove("active"));
   btn.classList.add("active");
@@ -2978,7 +3764,8 @@ function showScenario(key, i, btn) {
     <h2>${esc(s.title)}</h2>
     <span class="tag">${m.name} &ndash; ${m.sub}</span>
     <div class="card"><h3>Overview</h3><p>${esc(s.desc)}</p></div>
-    ${levels.map(l => `<div class="card"><h3>${esc(l)}</h3>${s.qa.filter(q => q[0] === l).map(q => `<details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;line-height:1.5">${++qn}. ${esc(q[1])}</summary><p style="margin:6px 0 2px 18px;white-space:pre-line">${esc(q[2])}</p></details>`).join("")}</div>`).join("")}`;
+    ${levels.map(l => `<div class="card"><h3>${esc(l)}</h3>${s.qa.filter(q => q[0] === l).map(q => `<details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;line-height:1.5">${++qn}. ${esc(q[1])}</summary><p style="margin:6px 0 2px 18px;white-space:pre-line">${esc(q[2]).replace(/\{\{([\s\S]*?)\}\}/g, '<span class="hl">$1</span>')}</p></details>`).join("")}</div>`).join("")}`;
+    addIndex();
     detail.scrollTop = 0;
     if (!document.body.classList.contains("v-detail")) history.pushState({ v: "detail" }, "");
     setView("v-detail");
@@ -2990,6 +3777,7 @@ function showScenario(key, i, btn) {
     <span class="tag">${m.name} – ${m.sub}</span>
     <div class="card"><h3>Overview</h3><p>${esc(s.desc)}</p></div>
     ${key === "MMAGENT" ? actsCard(s.title) : ""}
+    ${diagramCard(s.title)}
     ${visualCard(s.title)}
     <div class="card"><h3>Prerequisites</h3><ul>${(PREREQ[s.title] || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
     <div class="card"><h3>Process steps</h3><table><tr><th>#</th><th>Step</th><th>T-code</th><th>Movement type</th><th>Key points</th>${isMM(key) ? "<th>Accounting event key</th>" : ""}</tr>
@@ -3010,6 +3798,7 @@ function showScenario(key, i, btn) {
     ${CGUIDE[s.title] ? `<div class="card"><h3>Configuration guide</h3><table><tr><th>#</th><th>Setting</th><th>Where</th><th>What to set</th></tr>${CGUIDE[s.title].map((c, n) => `<tr><td>${n + 1}</td><td>${esc(c[0])}</td><td>${esc(c[1])}</td><td>${esc(c[2])}</td></tr>`).join("")}</table></div>` : ""}
     <div class="card"><h3>SPRO configuration path</h3><table><tr><th>IMG path</th><th>T-code</th></tr>
       ${(SPRO[s.title] || []).map(t => `<tr><td>${esc(t[0])}</td><td><code>${esc(t[1])}</code></td></tr>`).join("")}</table></div>`;
+  addIndex();
   detail.scrollTop = 0;
   if (!document.body.classList.contains("v-detail")) history.pushState({ v: "detail" }, "");
   setView("v-detail");
